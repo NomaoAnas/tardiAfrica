@@ -38,3 +38,13 @@ extension RequestStatusX on RequestStatus {
     );
   }
 }
+
+enum MessageType { text, image }
+
+extension MessageTypeX on MessageType {
+  String get value => name;
+
+  static MessageType fromString(String value) {
+    return MessageType.values.firstWhere((e) => e.name == value, orElse: () => MessageType.text);
+  }
+}

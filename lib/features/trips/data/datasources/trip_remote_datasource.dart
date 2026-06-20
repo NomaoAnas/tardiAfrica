@@ -12,12 +12,37 @@ abstract class TripRemoteDatasource {
   Future<TripModel> getTripById(String tripId);
   Future<List<TripModel>> getMyTrips(String ownerId);
   Future<List<TripModel>> getAvailableTrips({int limit = 20});
+  Future<List<TripModel>> searchTrips({
+    String? departureCountry,
+    String? departureCity,
+    String? arrivalCountry,
+    String? arrivalCity,
+    DateTime? date,
+  });
 }
 
 class TripRemoteDatasourceImpl implements TripRemoteDatasource {
   final Databases databases;
 
   const TripRemoteDatasourceImpl(this.databases);
+
+  /// Convertit une liste de documents Appwrite en TripModel, en ignorant
+  /// silencieusement les documents corrompus/incomplets au lieu de faire
+  /// planter tout le feed. Les erreurs sont loguées en debug uniquement.
+  List<TripModel> _parseDocuments(List<dynamic> documents) {
+    final List<TripModel> trips = [];
+    for (final doc in documents) {
+      try {
+        trips.add(TripModel.fromMap(doc.$id, doc.data));
+      } catch (e) {
+        // Document mal formé (champs manquants/corrompus) : on l'ignore
+        // plutôt que de faire échouer toute la liste.
+        // ignore: avoid_print
+        print('⚠️ Document trip ignoré (${doc.$id}) : $e');
+      }
+    }
+    return trips;
+  }
 
   @override
   Future<TripModel> createTrip(Map<String, dynamic> data, String ownerId) async {
@@ -102,6 +127,9 @@ class TripRemoteDatasourceImpl implements TripRemoteDatasource {
     } on AppwriteException catch (e) {
       if (e.code == 404) throw const NotFoundException("Voyage introuvable");
       throw ServerException(e.message ?? "Erreur lors du chargement du voyage");
+    } catch (e) {
+      // Document trouvé mais corrompu (champs manquants)
+      throw const NotFoundException("Ce voyage contient des données invalides");
     }
   }
 
@@ -116,7 +144,7 @@ class TripRemoteDatasourceImpl implements TripRemoteDatasource {
           Query.orderDesc('createdAt'),
         ],
       );
-      return result.documents.map((doc) => TripModel.fromMap(doc.$id, doc.data)).toList();
+      return _parseDocuments(result.documents);
     } on AppwriteException catch (e) {
       throw ServerException(e.message ?? "Erreur lors du chargement de vos voyages");
     }
@@ -134,9 +162,54 @@ class TripRemoteDatasourceImpl implements TripRemoteDatasource {
           Query.limit(limit),
         ],
       );
-      return result.documents.map((doc) => TripModel.fromMap(doc.$id, doc.data)).toList();
+      return _parseDocuments(result.documents);
     } on AppwriteException catch (e) {
       throw ServerException(e.message ?? "Erreur lors du chargement des voyages disponibles");
+    }
+  }
+
+  @override
+  Future<List<TripModel>> searchTrips({
+    String? departureCountry,
+    String? departureCity,
+    String? arrivalCountry,
+    String? arrivalCity,
+    DateTime? date,
+  }) async {
+    try {
+      final queries = <String>[
+        Query.equal('status', TripStatus.active.value),
+        Query.orderAsc('departureDate'),
+        Query.limit(50),
+      ];
+
+      if (departureCountry != null && departureCountry.trim().isNotEmpty) {
+        queries.add(Query.equal('departureCountry', departureCountry.trim()));
+      }
+      if (departureCity != null && departureCity.trim().isNotEmpty) {
+        queries.add(Query.equal('departureCity', departureCity.trim()));
+      }
+      if (arrivalCountry != null && arrivalCountry.trim().isNotEmpty) {
+        queries.add(Query.equal('arrivalCountry', arrivalCountry.trim()));
+      }
+      if (arrivalCity != null && arrivalCity.trim().isNotEmpty) {
+        queries.add(Query.equal('arrivalCity', arrivalCity.trim()));
+      }
+      if (date != null) {
+        final startOfDay = DateTime(date.year, date.month, date.day);
+        final endOfDay = startOfDay.add(const Duration(days: 1));
+        queries.add(Query.greaterThanEqual('departureDate', startOfDay.toIso8601String()));
+        queries.add(Query.lessThan('departureDate', endOfDay.toIso8601String()));
+      }
+
+      final result = await databases.listDocuments(
+        databaseId: AppwriteConstants.databaseId,
+        collectionId: AppwriteConstants.tripsCollection,
+        queries: queries,
+      );
+      return _parseDocuments(result.documents);
+    } on AppwriteException catch (e) {
+      throw ServerException(e.message ?? "Erreur lors de la recherche");
     }
   }
 }

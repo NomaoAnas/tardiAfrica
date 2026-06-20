@@ -166,4 +166,28 @@ class TripRepositoryImpl implements TripRepository {
       return const Left(UnknownFailure());
     }
   }
+
+  @override
+  Future<Either<Failure, List<TripEntity>>> searchTrips({
+    String? departureCountry,
+    String? departureCity,
+    String? arrivalCountry,
+    String? arrivalCity,
+    DateTime? date,
+  }) async {
+    try {
+      final trips = await remoteDatasource.searchTrips(
+        departureCountry: departureCountry,
+        departureCity: departureCity,
+        arrivalCountry: arrivalCountry,
+        arrivalCity: arrivalCity,
+        date: date,
+      );
+      return Right(trips);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (_) {
+      return const Left(UnknownFailure());
+    }
+  }
 }

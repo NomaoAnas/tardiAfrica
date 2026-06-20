@@ -10,6 +10,7 @@ import '../../domain/usecases/delete_trip_usecase.dart';
 import '../../domain/usecases/get_available_trips_usecase.dart';
 import '../../domain/usecases/get_my_trips_usecase.dart';
 import '../../domain/usecases/get_trip_by_id_usecase.dart';
+import '../../domain/usecases/search_trips_usecase.dart';
 import '../../domain/usecases/update_trip_status_usecase.dart';
 import '../../domain/usecases/update_trip_usecase.dart';
 
@@ -32,6 +33,7 @@ final getMyTripsUsecaseProvider = Provider((ref) => GetMyTripsUsecase(ref.watch(
 final getTripByIdUsecaseProvider = Provider((ref) => GetTripByIdUsecase(ref.watch(tripRepositoryProvider)));
 final getAvailableTripsUsecaseProvider =
     Provider((ref) => GetAvailableTripsUsecase(ref.watch(tripRepositoryProvider)));
+final searchTripsUsecaseProvider = Provider((ref) => SearchTripsUsecase(ref.watch(tripRepositoryProvider)));
 
 // --- État "Mes voyages" ---
 class MyTripsState {
@@ -200,7 +202,7 @@ final tripDetailProvider = FutureProvider.family<TripEntity, String>((ref, tripI
   );
 });
 
-/// Feed des voyages disponibles pour l'accueil / recherche
+/// Feed des voyages disponibles pour l'accueil
 final availableTripsProvider = FutureProvider.autoDispose<List<TripEntity>>((ref) async {
   final usecase = ref.watch(getAvailableTripsUsecaseProvider);
   final result = await usecase();
@@ -208,4 +210,100 @@ final availableTripsProvider = FutureProvider.autoDispose<List<TripEntity>>((ref
     (failure) => throw Exception(failure.message),
     (trips) => trips,
   );
+});
+
+// --- État de recherche ---
+class SearchFilters {
+  final String? departureCountry;
+  final String? departureCity;
+  final String? arrivalCountry;
+  final String? arrivalCity;
+  final DateTime? date;
+
+  const SearchFilters({
+    this.departureCountry,
+    this.departureCity,
+    this.arrivalCountry,
+    this.arrivalCity,
+    this.date,
+  });
+
+  SearchFilters copyWith({
+    String? departureCountry,
+    String? departureCity,
+    String? arrivalCountry,
+    String? arrivalCity,
+    DateTime? date,
+    bool clearDate = false,
+  }) {
+    return SearchFilters(
+      departureCountry: departureCountry ?? this.departureCountry,
+      departureCity: departureCity ?? this.departureCity,
+      arrivalCountry: arrivalCountry ?? this.arrivalCountry,
+      arrivalCity: arrivalCity ?? this.arrivalCity,
+      date: clearDate ? null : (date ?? this.date),
+    );
+  }
+}
+
+class SearchTripsState {
+  final SearchFilters filters;
+  final List<TripEntity> results;
+  final bool isLoading;
+  final bool hasSearched;
+  final String? errorMessage;
+
+  const SearchTripsState({
+    this.filters = const SearchFilters(),
+    this.results = const [],
+    this.isLoading = false,
+    this.hasSearched = false,
+    this.errorMessage,
+  });
+
+  SearchTripsState copyWith({
+    SearchFilters? filters,
+    List<TripEntity>? results,
+    bool? isLoading,
+    bool? hasSearched,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return SearchTripsState(
+      filters: filters ?? this.filters,
+      results: results ?? this.results,
+      isLoading: isLoading ?? this.isLoading,
+      hasSearched: hasSearched ?? this.hasSearched,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+}
+
+class SearchTripsNotifier extends StateNotifier<SearchTripsState> {
+  final SearchTripsUsecase _searchTrips;
+
+  SearchTripsNotifier(this._searchTrips) : super(const SearchTripsState());
+
+  void updateFilters(SearchFilters filters) {
+    state = state.copyWith(filters: filters);
+  }
+
+  Future<void> search() async {
+    state = state.copyWith(isLoading: true, clearError: true, hasSearched: true);
+    final result = await _searchTrips(
+      departureCountry: state.filters.departureCountry,
+      departureCity: state.filters.departureCity,
+      arrivalCountry: state.filters.arrivalCountry,
+      arrivalCity: state.filters.arrivalCity,
+      date: state.filters.date,
+    );
+    result.fold(
+      (failure) => state = state.copyWith(isLoading: false, errorMessage: failure.message),
+      (trips) => state = state.copyWith(isLoading: false, results: trips),
+    );
+  }
+}
+
+final searchTripsNotifierProvider = StateNotifierProvider<SearchTripsNotifier, SearchTripsState>((ref) {
+  return SearchTripsNotifier(ref.watch(searchTripsUsecaseProvider));
 });

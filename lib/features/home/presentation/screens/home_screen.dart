@@ -33,9 +33,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return 'Bonsoir';
   }
 
+  void _goToLogin() => context.push('/login');
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final authState = ref.watch(authNotifierProvider);
+    final isAuthenticated = authState.isAuthenticated;
     final profile = ref.watch(myProfileNotifierProvider).profile;
     final tripsAsync = ref.watch(availableTripsProvider);
 
@@ -45,7 +49,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onRefresh: () async => ref.invalidate(availableTripsProvider),
           child: CustomScrollView(
             slivers: [
-              // --- Header ---
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -55,50 +58,78 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Text(_greeting(), style: Theme.of(context).textTheme.bodyMedium),
                             Text(
-                              _greeting(),
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            Text(
-                              profile?.fullName.split(' ').first ?? 'Bienvenue',
+                              isAuthenticated
+                                  ? (profile?.fullName.split(' ').first ?? '...')
+                                  : 'Bienvenue sur TardiAfrica',
                               style: Theme.of(context).textTheme.headlineMedium,
                             ),
                           ],
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () => context.push('/profile'),
-                        child: CircleAvatar(
-                          radius: 24,
-                          backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                          backgroundImage:
-                              profile?.avatarUrl != null ? NetworkImage(profile!.avatarUrl!) : null,
-                          child: profile?.avatarUrl == null
-                              ? Text(
-                                  (profile?.fullName.isNotEmpty ?? false)
-                                      ? profile!.fullName[0].toUpperCase()
-                                      : '?',
-                                  style: const TextStyle(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                )
-                              : null,
+                      if (isAuthenticated)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.chat_bubble_outline_rounded),
+                              onPressed: () => context.push('/conversations'),
+                            ),
+                            GestureDetector(
+                              onTap: () => context.push('/profile'),
+                              child: CircleAvatar(
+                                radius: 24,
+                                backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                                backgroundImage:
+                                    profile?.avatarUrl != null ? NetworkImage(profile!.avatarUrl!) : null,
+                                child: profile?.avatarUrl == null
+                                    ? Text(
+                                        (profile?.fullName.isNotEmpty ?? false)
+                                            ? profile!.fullName[0].toUpperCase()
+                                            : '',
+                                        style: const TextStyle(
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            OutlinedButton(
+                              onPressed: _goToLogin,
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                              ),
+                              child: const Text('Connexion'),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              onPressed: () => context.push('/signup'),
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                              ),
+                              child: const Text("S'inscrire"),
+                            ),
+                          ],
                         ),
-                      ),
                     ],
                   ),
                 ),
               ),
-
-              // --- Barre de recherche (décorative, branchée au Module 5) ---
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                   child: GestureDetector(
-                    onTap: () {
-                      // TODO: brancher vers l'écran de recherche (Module 5)
-                    },
+                    onTap: () => context.push('/search'),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       decoration: BoxDecoration(
@@ -120,8 +151,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
               ),
-
-              // --- Bannière action rapide : Publier un voyage ---
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -143,11 +172,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             children: [
                               const Text(
                                 'Vous voyagez bientôt ?',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 4),
                               const Text(
@@ -156,15 +181,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                               const SizedBox(height: 14),
                               ElevatedButton(
-                                onPressed: () => context.push('/create-trip'),
+                                onPressed: () {
+                                  if (isAuthenticated) {
+                                    context.push('/create-trip');
+                                  } else {
+                                    _goToLogin();
+                                  }
+                                },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.white,
                                   foregroundColor: AppColors.primaryDark,
                                   minimumSize: const Size(0, 38),
                                   padding: const EdgeInsets.symmetric(horizontal: 18),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                                 child: const Text('Publier un voyage', style: TextStyle(fontWeight: FontWeight.w600)),
                               ),
@@ -178,8 +207,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
               ),
-
-              // --- Titre section ---
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
@@ -187,16 +214,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('Voyages disponibles', style: Theme.of(context).textTheme.titleLarge),
-                      TextButton(
-                        onPressed: () => context.push('/my-trips'),
-                        child: const Text('Mes voyages'),
-                      ),
+                      if (isAuthenticated)
+                        TextButton(
+                          onPressed: () => context.push('/my-trips'),
+                          child: const Text('Mes voyages'),
+                        ),
                     ],
                   ),
                 ),
               ),
-
-              // --- Feed des voyages ---
               tripsAsync.when(
                 loading: () => const SliverToBoxAdapter(
                   child: Padding(

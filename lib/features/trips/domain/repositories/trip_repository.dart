@@ -47,7 +47,14 @@ abstract class TripRepository {
 
   Future<Either<Failure, List<TripEntity>>> getMyTrips(String ownerId);
 
-  /// Liste les voyages publics avec statut 'active', triés par date de départ
-  /// la plus proche. Utilisé pour le feed d'accueil et la recherche.
   Future<Either<Failure, List<TripEntity>>> getAvailableTrips({int limit = 20});
+
+  /// Recherche de voyages actifs avec filtres optionnels
+  Future<Either<Failure, List<TripEntity>>> searchTrips({
+    String? departureCountry,
+    String? departureCity,
+    String? arrivalCountry,
+    String? arrivalCity,
+    DateTime? date,
+  });
 }

@@ -12,7 +12,7 @@ class AppwriteConstants {
   // Collections
   static const String usersCollection = 'userTardi9999';
   static const String tripsCollection = 'tripsTardi9693';
-  static const String requestsCollection = 'package_requests';
+  static const String requestsCollection = 'package_requestsTardi2000';
   static const String reviewsCollection = 'reviews';
   static const String conversationsCollection = 'conversations';
   static const String messagesCollection = 'messages';

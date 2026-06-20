@@ -128,10 +128,12 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
                             if (value == 'cancel') {
                               ref.read(myTripsNotifierProvider.notifier).updateTripStatus(trip.id, TripStatus.cancelled);
                             }
+                            if (value == 'requests') context.push('/trip-requests/${trip.id}');
                           },
                           itemBuilder: (context) => [
                             const PopupMenuItem(value: 'cancel', child: Text('Annuler le voyage')),
                             const PopupMenuItem(value: 'delete', child: Text('Supprimer')),
+                            const PopupMenuItem(value: 'requests', child: Text('Voir les demandes')),
                           ],
                         ),
                       ),

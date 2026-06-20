@@ -7,7 +7,8 @@ import '../../../../core/widgets/app_text_field.dart';
 import '../providers/auth_providers.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  final String? redirectTo;
+  const LoginScreen({super.key, this.redirectTo});
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -53,7 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         'userId': result.pendingUserId ?? '',
       });
     } else {
-      context.go('/home');
+      context.go(widget.redirectTo ?? '/home');
     }
   }
 
@@ -110,6 +111,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 TextButton(
                   onPressed: () => context.go('/signup'),
                   child: const Text("Pas encore de compte ? S'inscrire"),
+                ),
+                TextButton(
+                  onPressed: () => context.go(widget.redirectTo ?? '/home'),
+                  child: const Text('Continuer en tant qu\'invité'),
                 ),
               ],
             ),

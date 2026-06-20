@@ -6,7 +6,6 @@ import '../../domain/entities/sign_in_result.dart';
 import '../models/user_model.dart';
 
 abstract class AuthRemoteDatasource {
-  /// Crée le compte ET envoie le code OTP par email. Retourne le userId créé.
   Future<String> signUp({
     required String fullName,
     required String email,
@@ -44,7 +43,6 @@ class AuthRemoteDatasourceImpl implements AuthRemoteDatasource {
         name: fullName,
       );
 
-      // Même userId que le compte créé, sinon verifyOtp échouera
       await account.createEmailToken(userId: user.$id, email: email);
 
       return user.$id;
@@ -59,8 +57,6 @@ class AuthRemoteDatasourceImpl implements AuthRemoteDatasource {
       await account.createSession(userId: userId, secret: secret);
       final models.User current = await account.get();
 
-      // Création du document users en base après vérification OTP réussie
-      // (ou mise à jour si le document existe déjà mais isVerified = false)
       final basePublicId = current.name
           .toLowerCase()
           .replaceAll(RegExp(r'[^a-z0-9]'), '.')
@@ -94,8 +90,6 @@ class AuthRemoteDatasourceImpl implements AuthRemoteDatasource {
         );
       } on AppwriteException catch (e) {
         if (e.code == 409) {
-          // Document déjà existant (ex: tentative de login avant vérification
-          // qui a renvoyé un OTP) -> on le marque simplement comme vérifié
           await databases.updateDocument(
             databaseId: AppwriteConstants.databaseId,
             collectionId: AppwriteConstants.usersCollection,
@@ -139,17 +133,14 @@ class AuthRemoteDatasourceImpl implements AuthRemoteDatasource {
         isVerified = doc.data['isVerified'] as bool? ?? false;
       } on AppwriteException catch (e) {
         if (e.code != 404) rethrow;
-        isVerified = false; // pas de document = jamais vérifié
+        isVerified = false;
       }
 
       if (!isVerified) {
-        // On ferme la session technique créée par createEmailPasswordSession
-        // pour ne pas laisser une session "authentifiée" derrière nous
         try {
           await account.deleteSession(sessionId: 'current');
         } catch (_) {}
 
-        // Renvoie un nouveau code OTP pour terminer la vérification
         await account.createEmailToken(userId: current.$id, email: current.email);
 
         return SignInResult.requiresVerification(userId: current.$id, email: current.email);
@@ -174,6 +165,32 @@ class AuthRemoteDatasourceImpl implements AuthRemoteDatasource {
   Future<UserModel?> getCurrentUser() async {
     try {
       final models.User current = await account.get();
+
+      // Une session Appwrite valide ne garantit pas que le profil métier
+      // existe encore / est cohérent (ex: document supprimé manuellement,
+      // compte jamais finalisé). On vérifie, et si ce n'est pas le cas,
+      // on déconnecte proprement pour forcer un nouveau login propre
+      // plutôt que de laisser l'app dans un état "connecté sans données".
+      bool isValid = false;
+      try {
+        final doc = await databases.getDocument(
+          databaseId: AppwriteConstants.databaseId,
+          collectionId: AppwriteConstants.usersCollection,
+          documentId: current.$id,
+        );
+        isValid = doc.data['isVerified'] as bool? ?? false;
+      } on AppwriteException catch (e) {
+        if (e.code != 404) rethrow;
+        isValid = false; // pas de document = profil incohérent
+      }
+
+      if (!isValid) {
+        try {
+          await account.deleteSession(sessionId: 'current');
+        } catch (_) {}
+        return null;
+      }
+
       return UserModel.fromAppwrite(current);
     } on AppwriteException {
       return null; // pas de session active
