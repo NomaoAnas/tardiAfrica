@@ -48,3 +48,29 @@ extension MessageTypeX on MessageType {
     return MessageType.values.firstWhere((e) => e.name == value, orElse: () => MessageType.text);
   }
 }
+
+
+
+enum VerificationStatus { none, pending, approved, rejected }
+enum VerificationDocumentType { nationalId, passport, drivingLicense }
+
+extension VerificationStatusX on VerificationStatus {
+  String get value => name;
+
+  static VerificationStatus fromString(String value) {
+    return VerificationStatus.values.firstWhere((e) => e.name == value, orElse: () => VerificationStatus.none);
+  }
+}
+
+extension VerificationDocumentTypeX on VerificationDocumentType {
+  String get value {
+    switch (this) {
+      case VerificationDocumentType.nationalId:
+        return 'national_id';
+      case VerificationDocumentType.passport:
+        return 'passport';
+      case VerificationDocumentType.drivingLicense:
+        return 'driving_license';
+    }
+  }
+}

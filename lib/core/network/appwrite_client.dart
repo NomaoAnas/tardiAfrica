@@ -13,11 +13,13 @@ class AppwriteConstants {
   static const String usersCollection = 'userTardi9999';
   static const String tripsCollection = 'tripsTardi9693';
   static const String requestsCollection = 'package_requestsTardi2000';
+  static const String verificationRequestsCollection = 'verification_requestsTardi';
   static const String reviewsCollection = 'reviews';
   static const String conversationsCollection = 'conversations';
   static const String messagesCollection = 'messages';
   static const String notificationsCollection = 'notifications';
   static const String reportsCollection = 'reports';
+
 
   // Storage buckets
   static const String avatarsBucket = 'avatars';

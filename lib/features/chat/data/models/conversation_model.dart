@@ -1,4 +1,3 @@
-// lib/features/chat/data/models/conversation_model.dart
 import '../../domain/entities/conversation_entity.dart';
 
 class ConversationModel extends ConversationEntity {
@@ -14,7 +13,7 @@ class ConversationModel extends ConversationEntity {
   factory ConversationModel.fromMap(String id, Map<String, dynamic> map) {
     return ConversationModel(
       id: id,
-      participantIds: (map['participantIds'] as List).map((e) => e.toString()).toList(),
+      participantIds: [map['participant1Id'] as String, map['participant2Id'] as String],
       tripId: map['tripId'] as String?,
       lastMessage: map['lastMessage'] as String?,
       lastMessageAt: map['lastMessageAt'] != null ? DateTime.parse(map['lastMessageAt'] as String) : null,

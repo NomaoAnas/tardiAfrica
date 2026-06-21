@@ -1,4 +1,3 @@
-// lib/features/chat/data/datasources/chat_remote_datasource.dart
 import 'package:appwrite/appwrite.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/appwrite_client.dart';
@@ -27,6 +26,12 @@ class ChatRemoteDatasourceImpl implements ChatRemoteDatasource {
 
   const ChatRemoteDatasourceImpl(this.databases, this.realtime);
 
+  /// Ordonne les 2 IDs de façon canonique (toujours le même ordre peu
+  /// importe qui initie la conversation), pour éviter les doublons.
+  (String, String) _canonicalPair(String idA, String idB) {
+    return idA.compareTo(idB) <= 0 ? (idA, idB) : (idB, idA);
+  }
+
   @override
   Future<ConversationModel> getOrCreateConversation({
     required String userId,
@@ -34,31 +39,35 @@ class ChatRemoteDatasourceImpl implements ChatRemoteDatasource {
     String? tripId,
   }) async {
     try {
-      // Cherche une conversation existante entre ces 2 participants
+      final (p1, p2) = _canonicalPair(userId, otherUserId);
+
+      final queries = <String>[
+        Query.equal('participant1Id', p1),
+        Query.equal('participant2Id', p2),
+        Query.limit(1),
+      ];
+      if (tripId != null) {
+        queries.add(Query.equal('tripId', tripId));
+      }
+
       final existing = await databases.listDocuments(
         databaseId: AppwriteConstants.databaseId,
         collectionId: AppwriteConstants.conversationsCollection,
-        queries: [
-          Query.contains('participantIds', userId),
-          Query.limit(50),
-        ],
+        queries: queries,
       );
 
-      for (final doc in existing.documents) {
-        final participants = (doc.data['participantIds'] as List).map((e) => e.toString()).toList();
-        final docTripId = doc.data['tripId'] as String?;
-        if (participants.contains(otherUserId) && docTripId == tripId) {
-          return ConversationModel.fromMap(doc.$id, doc.data);
-        }
+      if (existing.documents.isNotEmpty) {
+        final doc = existing.documents.first;
+        return ConversationModel.fromMap(doc.$id, doc.data);
       }
 
-      // Aucune conversation existante -> on en crée une
       final doc = await databases.createDocument(
         databaseId: AppwriteConstants.databaseId,
         collectionId: AppwriteConstants.conversationsCollection,
         documentId: ID.unique(),
         data: {
-          'participantIds': [userId, otherUserId],
+          'participant1Id': p1,
+          'participant2Id': p2,
           'tripId': tripId,
           'lastMessage': null,
           'lastMessageAt': null,
@@ -84,7 +93,10 @@ class ChatRemoteDatasourceImpl implements ChatRemoteDatasource {
         databaseId: AppwriteConstants.databaseId,
         collectionId: AppwriteConstants.conversationsCollection,
         queries: [
-          Query.contains('participantIds', userId),
+          Query.or([
+            Query.equal('participant1Id', userId),
+            Query.equal('participant2Id', userId),
+          ]),
           Query.orderDesc('lastMessageAt'),
         ],
       );
@@ -106,7 +118,7 @@ class ChatRemoteDatasourceImpl implements ChatRemoteDatasource {
         collectionId: AppwriteConstants.conversationsCollection,
         documentId: conversationId,
       );
-      final participants = (convDoc.data['participantIds'] as List).map((e) => e.toString()).toList();
+      final participants = [convDoc.data['participant1Id'] as String, convDoc.data['participant2Id'] as String];
 
       final doc = await databases.createDocument(
         databaseId: AppwriteConstants.databaseId,
@@ -126,7 +138,6 @@ class ChatRemoteDatasourceImpl implements ChatRemoteDatasource {
         ],
       );
 
-      // Met à jour le résumé de la conversation
       await databases.updateDocument(
         databaseId: AppwriteConstants.databaseId,
         collectionId: AppwriteConstants.conversationsCollection,

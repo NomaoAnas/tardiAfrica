@@ -19,6 +19,8 @@ import '../../features/trips/presentation/screens/create_trip_screen.dart';
 import '../../features/trips/presentation/screens/my_trips_screen.dart';
 import '../../features/trips/presentation/screens/search_trips_screen.dart';
 import '../../features/trips/presentation/screens/trip_detail_screen.dart';
+// ✅ AJOUT DE L'IMPORT
+import '../../features/verification/presentation/screens/request_verification_screen.dart';
 
 class GoRouterRefreshNotifier extends ChangeNotifier {
   GoRouterRefreshNotifier(Ref ref) {
@@ -42,6 +44,8 @@ const _protectedRoutes = [
   '/create-trip',
   '/my-requests',
   '/conversations',
+  // ✅ AJOUT DE LA ROUTE PROTÉGÉE
+  '/request-verification',
 ];
 
 bool _isProtected(String location) {
@@ -99,6 +103,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/my-trips', builder: (context, state) => const MyTripsScreen()),
       GoRoute(path: '/create-trip', builder: (context, state) => const CreateTripScreen()),
       GoRoute(path: '/search', builder: (context, state) => const SearchTripsScreen()),
+      // ✅ AJOUT DE LA ROUTE
+      GoRoute(
+        path: '/request-verification',
+        builder: (context, state) => const RequestVerificationScreen(),
+      ),
       GoRoute(
         path: '/trip/:id',
         builder: (context, state) {
