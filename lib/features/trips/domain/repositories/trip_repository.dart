@@ -14,6 +14,7 @@ abstract class TripRepository {
     required String departureTime,
     required double availableWeight,
     required double pricePerKg,
+    required String currency, // ✅ AJOUTÉ
     String? description,
     DateTime? requestDeadline,
     String? dropZone,
@@ -30,6 +31,7 @@ abstract class TripRepository {
     String? departureTime,
     double? availableWeight,
     double? pricePerKg,
+    String? currency, // ✅ AJOUTÉ
     String? description,
     DateTime? requestDeadline,
     String? dropZone,

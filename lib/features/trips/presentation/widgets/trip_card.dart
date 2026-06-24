@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
 import '../../domain/entities/trip_entity.dart';
 
 class TripCard extends StatelessWidget {
@@ -15,20 +14,28 @@ class TripCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final daysLeft = trip.departureDate.difference(DateTime.now()).inDays;
 
+    // Formater la devise
+    final currencySymbol = _getCurrencySymbol(trip.currency);
+
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          border: Border.all(color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+          borderRadius: BorderRadius.circular(16),
+          color: colorScheme.surface,
+          border: Border.all(
+            color: colorScheme.outlineVariant,
+            width: 1,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+              color: colorScheme.shadow.withOpacity(0.05),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -44,18 +51,28 @@ class TripCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     trip.departureCity,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Icon(Icons.flight_takeoff_rounded, size: 18, color: AppColors.primary),
+                  child: Icon(
+                    Icons.flight_takeoff_rounded,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
                 ),
                 Expanded(
                   child: Text(
                     trip.arrivalCity,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
                     textAlign: TextAlign.end,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -68,7 +85,9 @@ class TripCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     trip.departureCountry,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -76,7 +95,9 @@ class TripCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     trip.arrivalCountry,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.end,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -84,7 +105,10 @@ class TripCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            Container(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade100),
+            Container(
+              height: 1,
+              color: colorScheme.outlineVariant,
+            ),
             const SizedBox(height: 14),
             Row(
               children: [
@@ -92,16 +116,22 @@ class TripCard extends StatelessWidget {
                   icon: Icons.calendar_today_rounded,
                   label:
                       '${trip.departureDate.day} ${_months[trip.departureDate.month]}',
+                  colorScheme: colorScheme,
                 ),
                 const SizedBox(width: 8),
-                _Pill(icon: Icons.scale_outlined, label: '${trip.availableWeight.toStringAsFixed(0)} kg dispo'),
+                _Pill(
+                  icon: Icons.scale_outlined,
+                  label: '${trip.availableWeight.toStringAsFixed(0)} kg',
+                  colorScheme: colorScheme,
+                ),
                 const Spacer(),
+                // Prix avec devise
                 Text(
-                  '${trip.pricePerKg.toStringAsFixed(0)} /kg',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  '${trip.pricePerKg.toStringAsFixed(0)} $currencySymbol',
+                  style: textTheme.titleMedium?.copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -110,13 +140,17 @@ class TripCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.15),
+                  color: daysLeft == 0
+                      ? colorScheme.error.withOpacity(0.12)
+                      : colorScheme.primary.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  daysLeft == 0 ? "Départ aujourd'hui" : "Départ dans $daysLeft j",
-                  style: const TextStyle(
-                    color: AppColors.warning,
+                  daysLeft == 0 ? "🚀 Départ aujourd'hui" : "⏳ Départ dans $daysLeft j",
+                  style: TextStyle(
+                    color: daysLeft == 0
+                        ? colorScheme.error
+                        : colorScheme.primary,
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
                   ),
@@ -128,33 +162,65 @@ class TripCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Retourne le symbole de la devise en fonction du code
+  String _getCurrencySymbol(String currency) {
+    switch (currency.toLowerCase()) {
+      case 'fcfa':
+      case 'xof':
+      case 'xaf':
+        return 'FCFA';
+      case 'euro':
+      case 'eur':
+        return '€';
+      case 'dollar':
+      case 'usd':
+        return '\$';
+      case 'cfa':
+        return 'CFA';
+      default:
+        return currency.toUpperCase();
+    }
+  }
 }
 
 class _Pill extends StatelessWidget {
   final IconData icon;
   final String label;
+  final ColorScheme colorScheme;
 
-  const _Pill({required this.icon, required this.label});
+  const _Pill({
+    required this.icon,
+    required this.label,
+    required this.colorScheme,
+  });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+        color: isDark
+            ? colorScheme.surfaceContainerHighest.withOpacity(0.3)
+            : colorScheme.surfaceContainerHighest.withOpacity(0.5),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+          Icon(
+            icon,
+            size: 14,
+            color: colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
               fontSize: 12,
-              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+              color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
           ),

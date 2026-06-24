@@ -1,4 +1,5 @@
 // lib/features/profile/data/models/user_profile_model.dart
+import '../../../../core/constants/app_enums.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
 class UserProfileModel extends UserProfileEntity {
@@ -14,6 +15,7 @@ class UserProfileModel extends UserProfileEntity {
     super.ratingAvg,
     super.ratingCount,
     super.isVerified,
+    super.verificationStatus,
   });
 
   factory UserProfileModel.fromMap(Map<String, dynamic> map) {
@@ -29,6 +31,7 @@ class UserProfileModel extends UserProfileEntity {
       ratingAvg: (map['ratingAvg'] as num?)?.toDouble() ?? 0,
       ratingCount: (map['ratingCount'] as num?)?.toInt() ?? 0,
       isVerified: map['isVerified'] as bool? ?? false,
+      verificationStatus: VerificationStatusX.fromString(map['verificationStatus'] as String? ?? 'none'),
     );
   }
 }

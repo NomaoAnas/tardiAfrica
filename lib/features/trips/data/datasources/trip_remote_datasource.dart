@@ -47,6 +47,11 @@ class TripRemoteDatasourceImpl implements TripRemoteDatasource {
   @override
   Future<TripModel> createTrip(Map<String, dynamic> data, String ownerId) async {
     try {
+      // ✅ S'assurer que currency est présent avec une valeur par défaut
+      if (!data.containsKey('currency') || data['currency'] == null) {
+        data['currency'] = 'FCFA';
+      }
+
       final doc = await databases.createDocument(
         databaseId: AppwriteConstants.databaseId,
         collectionId: AppwriteConstants.tripsCollection,

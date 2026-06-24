@@ -1,5 +1,6 @@
 // lib/features/profile/domain/entities/user_profile_entity.dart
 import 'package:equatable/equatable.dart';
+import '../../../../core/constants/app_enums.dart';
 
 class UserProfileEntity extends Equatable {
   final String userId;
@@ -12,7 +13,8 @@ class UserProfileEntity extends Equatable {
   final String? city;
   final double ratingAvg;
   final int ratingCount;
-  final bool isVerified;
+  final bool isVerified; // email/OTP confirmé
+  final VerificationStatus verificationStatus; // badge identité
 
   const UserProfileEntity({
     required this.userId,
@@ -26,6 +28,7 @@ class UserProfileEntity extends Equatable {
     this.ratingAvg = 0,
     this.ratingCount = 0,
     this.isVerified = false,
+    this.verificationStatus = VerificationStatus.none,
   });
 
   @override
@@ -41,5 +44,6 @@ class UserProfileEntity extends Equatable {
         ratingAvg,
         ratingCount,
         isVerified,
+        verificationStatus,
       ];
 }

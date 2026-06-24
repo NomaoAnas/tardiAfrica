@@ -28,25 +28,19 @@ class VerificationRemoteDatasourceImpl implements VerificationRemoteDatasource {
     required VerificationDocumentType documentType,
   }) async {
     try {
-      // 1. Upload de chaque document dans le bucket dédié
       final List<String> uploadedUrls = [];
       for (final path in documentFilePaths) {
         final file = await storage.createFile(
           bucketId: AppwriteConstants.verificationDocsBucket,
           fileId: ID.unique(),
           file: InputFile.fromPath(path: path),
-          permissions: [
-            Permission.read(Role.user(userId)),
-            // L'admin aura accès via une clé API serveur côté Module 9,
-            // pas besoin de permission supplémentaire ici pour l'instant.
-          ],
+          permissions: [Permission.read(Role.user(userId))],
         );
         final url =
             '${AppwriteConstants.endpoint}/storage/buckets/${AppwriteConstants.verificationDocsBucket}/files/${file.$id}/view?project=${AppwriteConstants.projectId}';
         uploadedUrls.add(url);
       }
 
-      // 2. Création de la demande
       final doc = await databases.createDocument(
         databaseId: AppwriteConstants.databaseId,
         collectionId: AppwriteConstants.verificationRequestsCollection,
@@ -60,9 +54,15 @@ class VerificationRemoteDatasourceImpl implements VerificationRemoteDatasource {
           'reviewedAt': null,
           'reviewNote': null,
         },
-        permissions: [
-          Permission.read(Role.user(userId)),
-        ],
+        permissions: [Permission.read(Role.user(userId))],
+      );
+
+      // Synchronise le statut public sur le profil utilisateur
+      await databases.updateDocument(
+        databaseId: AppwriteConstants.databaseId,
+        collectionId: AppwriteConstants.usersCollection,
+        documentId: userId,
+        data: {'verificationStatus': 'pending'},
       );
 
       return VerificationRequestModel.fromMap(doc.$id, doc.data);

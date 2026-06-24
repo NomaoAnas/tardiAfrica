@@ -23,6 +23,7 @@ class TripRepositoryImpl implements TripRepository {
     required String departureTime,
     required double availableWeight,
     required double pricePerKg,
+    required String currency, // ✅ AJOUTÉ
     String? description,
     DateTime? requestDeadline,
     String? dropZone,
@@ -40,6 +41,7 @@ class TripRepositoryImpl implements TripRepository {
         departureTime: departureTime,
         availableWeight: availableWeight,
         pricePerKg: pricePerKg,
+        currency: currency, // ✅ AJOUTÉ
         description: description,
         requestDeadline: requestDeadline,
         dropZone: dropZone,
@@ -67,6 +69,7 @@ class TripRepositoryImpl implements TripRepository {
     String? departureTime,
     double? availableWeight,
     double? pricePerKg,
+    String? currency, // ✅ AJOUTÉ
     String? description,
     DateTime? requestDeadline,
     String? dropZone,
@@ -82,6 +85,7 @@ class TripRepositoryImpl implements TripRepository {
       if (departureTime != null) data['departureTime'] = departureTime;
       if (availableWeight != null) data['availableWeight'] = availableWeight;
       if (pricePerKg != null) data['pricePerKg'] = pricePerKg;
+      if (currency != null) data['currency'] = currency; // ✅ AJOUTÉ
       if (description != null) data['description'] = description;
       if (requestDeadline != null) data['requestDeadline'] = requestDeadline.toIso8601String();
       if (dropZone != null) data['dropZone'] = dropZone;

@@ -91,6 +91,7 @@ class MyTripsNotifier extends StateNotifier<MyTripsState> {
     required String departureTime,
     required double availableWeight,
     required double pricePerKg,
+    required String currency, // ✅ AJOUTÉ
     String? description,
     DateTime? requestDeadline,
     String? dropZone,
@@ -107,6 +108,7 @@ class MyTripsNotifier extends StateNotifier<MyTripsState> {
       departureTime: departureTime,
       availableWeight: availableWeight,
       pricePerKg: pricePerKg,
+      currency: currency, // ✅ AJOUTÉ
       description: description,
       requestDeadline: requestDeadline,
       dropZone: dropZone,
@@ -165,6 +167,7 @@ class MyTripsNotifier extends StateNotifier<MyTripsState> {
                   departureTime: t.departureTime,
                   availableWeight: t.availableWeight,
                   pricePerKg: t.pricePerKg,
+                  currency: t.currency, // ✅ AJOUTÉ
                   description: t.description,
                   requestDeadline: t.requestDeadline,
                   dropZone: t.dropZone,
@@ -306,4 +309,14 @@ class SearchTripsNotifier extends StateNotifier<SearchTripsState> {
 
 final searchTripsNotifierProvider = StateNotifierProvider<SearchTripsNotifier, SearchTripsState>((ref) {
   return SearchTripsNotifier(ref.watch(searchTripsUsecaseProvider));
+});
+
+/// Voyages d'un utilisateur spécifique (pour le profil public)
+final userTripsProvider = FutureProvider.family<List<TripEntity>, String>((ref, userId) async {
+  final usecase = ref.watch(getMyTripsUsecaseProvider);
+  final result = await usecase(userId);
+  return result.fold(
+    (failure) => throw Exception(failure.message),
+    (trips) => trips,
+  );
 });

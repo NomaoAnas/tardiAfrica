@@ -1,3 +1,4 @@
+// lib/features/chat/data/datasources/chat_remote_datasource.dart
 import 'package:appwrite/appwrite.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/appwrite_client.dart';
@@ -74,10 +75,12 @@ class ChatRemoteDatasourceImpl implements ChatRemoteDatasource {
           'createdAt': DateTime.now().toIso8601String(),
         },
         permissions: [
-          Permission.read(Role.user(userId)),
-          Permission.read(Role.user(otherUserId)),
-          Permission.update(Role.user(userId)),
-          Permission.update(Role.user(otherUserId)),
+          // ✅ Lecture pour tous les utilisateurs connectés
+          'read("users")',
+          // ✅ Mise à jour pour tous les utilisateurs connectés
+          'update("users")',
+          // ✅ Suppression pour tous les utilisateurs connectés
+          'delete("users")',
         ],
       );
       return ConversationModel.fromMap(doc.$id, doc.data);
@@ -133,8 +136,10 @@ class ChatRemoteDatasourceImpl implements ChatRemoteDatasource {
           'createdAt': DateTime.now().toIso8601String(),
         },
         permissions: [
-          for (final p in participants) Permission.read(Role.user(p)),
-          Permission.update(Role.user(senderId)),
+          // ✅ Lecture pour tous les utilisateurs connectés
+          'read("users")',
+          // ✅ Mise à jour pour tous les utilisateurs connectés
+          'update("users")',
         ],
       );
 

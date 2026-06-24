@@ -18,6 +18,7 @@ class CreateTripUsecase {
     required String departureTime,
     required double availableWeight,
     required double pricePerKg,
+    required String currency, // ✅ AJOUTÉ
     String? description,
     DateTime? requestDeadline,
     String? dropZone,
@@ -33,6 +34,7 @@ class CreateTripUsecase {
       departureTime: departureTime,
       availableWeight: availableWeight,
       pricePerKg: pricePerKg,
+      currency: currency, // ✅ AJOUTÉ
       description: description,
       requestDeadline: requestDeadline,
       dropZone: dropZone,

@@ -81,6 +81,7 @@ class AuthRemoteDatasourceImpl implements AuthRemoteDatasource {
             'ratingAvg': 0,
             'ratingCount': 0,
             'createdAt': DateTime.now().toIso8601String(),
+            'verificationStatus': 'none',
           },
           permissions: [
             Permission.read(Role.any()),

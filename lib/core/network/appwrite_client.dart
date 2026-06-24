@@ -15,16 +15,16 @@ class AppwriteConstants {
   static const String requestsCollection = 'package_requestsTardi2000';
   static const String verificationRequestsCollection = 'verification_requestsTardi';
   static const String reviewsCollection = 'reviews';
-  static const String conversationsCollection = 'conversations';
-  static const String messagesCollection = 'messages';
+  static const String conversationsCollection = 'conversationTardi1946';
+  static const String messagesCollection = 'Tardimessages2026';
   static const String notificationsCollection = 'notifications';
   static const String reportsCollection = 'reports';
 
 
   // Storage buckets
-  static const String avatarsBucket = 'avatars';
-  static const String packageImagesBucket = 'package_images';
-  static const String verificationDocsBucket = 'verification_documents';
+  static const String avatarsBucket = '6a3b522200128be3958d';
+  static const String packageImagesBucket = 'packageImagesTardi';
+  static const String verificationDocsBucket = 'verification_documentsTardi';
 }
 
 /// Fournit des instances uniques (singleton) des services Appwrite utilisés

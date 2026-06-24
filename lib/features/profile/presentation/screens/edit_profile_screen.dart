@@ -2,9 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/location_selector.dart';
 import '../providers/profile_providers.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -19,8 +21,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _nameController;
   late TextEditingController _publicIdController;
   late TextEditingController _phoneController;
-  late TextEditingController _countryController;
-  late TextEditingController _cityController;
+  String? _selectedCountry;
+  String? _selectedCity;
 
   @override
   void initState() {
@@ -29,8 +31,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _nameController = TextEditingController(text: profile?.fullName ?? '');
     _publicIdController = TextEditingController(text: profile?.publicId ?? '');
     _phoneController = TextEditingController(text: profile?.phone ?? '');
-    _countryController = TextEditingController(text: profile?.country ?? '');
-    _cityController = TextEditingController(text: profile?.city ?? '');
+    _selectedCountry = profile?.country;
+    _selectedCity = profile?.city;
   }
 
   @override
@@ -38,8 +40,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _nameController.dispose();
     _publicIdController.dispose();
     _phoneController.dispose();
-    _countryController.dispose();
-    _cityController.dispose();
     super.dispose();
   }
 
@@ -57,10 +57,27 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         );
 
     if (!mounted) return;
+    
+    final colorScheme = Theme.of(context).colorScheme;
+    
     if (!success) {
       final error = ref.read(myProfileNotifierProvider).errorMessage;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error ?? "Erreur lors de l'upload")),
+        SnackBar(
+          content: Text(error ?? "Erreur lors de l'upload"),
+          backgroundColor: colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('✅ Photo de profil mise à jour'),
+          backgroundColor: colorScheme.primary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
       );
     }
   }
@@ -71,6 +88,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final profile = ref.read(myProfileNotifierProvider).profile;
     if (profile == null) return;
 
+    final colorScheme = Theme.of(context).colorScheme;
+
     final newPublicId = _publicIdController.text.trim();
     if (newPublicId != profile.publicId) {
       final available = await ref
@@ -79,7 +98,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       if (!available) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Cet identifiant public est déjà pris")),
+          SnackBar(
+            content: const Text("Cet identifiant public est déjà pris"),
+            backgroundColor: colorScheme.error,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
         );
         return;
       }
@@ -90,18 +114,31 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           fullName: _nameController.text.trim(),
           publicId: newPublicId,
           phone: _phoneController.text.trim(),
-          country: _countryController.text.trim(),
-          city: _cityController.text.trim(),
+          country: _selectedCountry,
+          city: _selectedCity,
         );
 
     if (!mounted) return;
 
     if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('✅ Profil mis à jour avec succès'),
+          backgroundColor: colorScheme.primary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
       Navigator.of(context).pop();
     } else {
       final error = ref.read(myProfileNotifierProvider).errorMessage;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error ?? "Erreur lors de la mise à jour")),
+        SnackBar(
+          content: Text(error ?? "Erreur lors de la mise à jour"),
+          backgroundColor: colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
       );
     }
   }
@@ -109,50 +146,103 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final profileState = ref.watch(myProfileNotifierProvider);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Modifier le profil')),
+      backgroundColor: colorScheme.surface,
+      appBar: AppBar(
+        backgroundColor: colorScheme.surface,
+        elevation: 0,
+        title: Text(
+          'Modifier le profil',
+          style: GoogleFonts.playfairDisplay(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: colorScheme.onSurface,
+          ),
+        ),
+        centerTitle: true,
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back_rounded,
+            color: colorScheme.onSurface,
+          ),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(20),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Avatar
                 Center(
                   child: GestureDetector(
                     onTap: _pickAndUploadAvatar,
                     child: Stack(
                       children: [
                         CircleAvatar(
-                          radius: 50,
-                          backgroundColor: Colors.grey.shade200,
+                          radius: 56,
+                          backgroundColor: colorScheme.primary.withOpacity(0.1),
                           backgroundImage: profileState.profile?.avatarUrl != null
                               ? NetworkImage(profileState.profile!.avatarUrl!)
                               : null,
                           child: profileState.profile?.avatarUrl == null
-                              ? const Icon(Icons.person, size: 40)
+                              ? Icon(
+                                  Icons.person_rounded,
+                                  size: 48,
+                                  color: colorScheme.primary,
+                                )
                               : null,
                         ),
                         Positioned(
                           bottom: 0,
                           right: 0,
-                          child: CircleAvatar(
-                            radius: 16,
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            child: const Icon(Icons.camera_alt, size: 16, color: Colors.white),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: colorScheme.surface,
+                                width: 2,
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.camera_alt_rounded,
+                              size: 16,
+                              color: colorScheme.onPrimary,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(
+                    'Appuyez pour changer la photo',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 32),
+                // Champs du formulaire
                 AppTextField(
                   label: 'Nom complet',
                   controller: _nameController,
                   validator: (v) => Validators.validateRequired(v, fieldName: "Le nom"),
+                  prefixIcon: Icon(
+                    Icons.person_outline_rounded,
+                    size: 20,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -165,24 +255,81 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     }
                     return null;
                   },
+                  prefixIcon: Icon(
+                    Icons.alternate_email_rounded,
+                    size: 20,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
-                const SizedBox(height: 16),
+                // ✅ Texte d'aide ajouté en dessous du champ
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, left: 4),
+                  child: Text(
+                    '3 à 30 caractères : lettres, chiffres, points, underscores',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 AppTextField(
                   label: 'Téléphone',
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   validator: Validators.validatePhone,
+                  prefixIcon: Icon(
+                    Icons.phone_outlined,
+                    size: 20,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 16),
-                AppTextField(label: 'Pays', controller: _countryController),
+                CountrySelector(
+                  value: _selectedCountry,
+                  labelText: 'Pays',
+                  onChanged: (value) => setState(() {
+                    _selectedCountry = value;
+                    _selectedCity = null;
+                  }),
+                ),
                 const SizedBox(height: 16),
-                AppTextField(label: 'Ville', controller: _cityController),
+                CitySelector(
+                  selectedCountry: _selectedCountry,
+                  value: _selectedCity,
+                  labelText: 'Ville',
+                  onChanged: (value) => setState(() => _selectedCity = value),
+                ),
                 const SizedBox(height: 24),
                 AppButton(
                   label: 'Enregistrer',
                   isLoading: profileState.isLoading,
                   onPressed: _handleSave,
                 ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: profileState.isLoading ? null : () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 50),
+                    side: BorderSide(
+                      color: colorScheme.outlineVariant,
+                      width: 1.5,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    foregroundColor: colorScheme.onSurfaceVariant,
+                  ),
+                  child: Text(
+                    'Annuler',
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
               ],
             ),
           ),

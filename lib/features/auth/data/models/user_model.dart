@@ -17,5 +17,5 @@ class UserModel extends UserEntity {
       email: account.email,
       phone: account.phone,
     );
-  }
+  } 
 }

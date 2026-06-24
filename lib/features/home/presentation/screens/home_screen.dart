@@ -1,7 +1,8 @@
+// lib/features/home/presentation/screens/home_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/constants/app_colors.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
 import '../../../trips/presentation/providers/trip_providers.dart';
@@ -26,46 +27,62 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
-  String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Bonjour';
-    if (hour < 18) return 'Bon après-midi';
-    return 'Bonsoir';
-  }
-
   void _goToLogin() => context.push('/login');
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final authState = ref.watch(authNotifierProvider);
     final isAuthenticated = authState.isAuthenticated;
     final profile = ref.watch(myProfileNotifierProvider).profile;
     final tripsAsync = ref.watch(availableTripsProvider);
 
     return Scaffold(
+      backgroundColor: colorScheme.surface,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async => ref.invalidate(availableTripsProvider),
+          color: colorScheme.primary,
           child: CustomScrollView(
             slivers: [
+              // --- Header : logo + nom de l'app ---
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(_greeting(), style: Theme.of(context).textTheme.bodyMedium),
-                            Text(
-                              isAuthenticated
-                                  ? (profile?.fullName.split(' ').first ?? '...')
-                                  : 'Bienvenue sur TardiAfrica',
-                              style: Theme.of(context).textTheme.headlineMedium,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          width: 36,
+                          height: 36,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary,
+                              borderRadius: BorderRadius.circular(8),
                             ),
-                          ],
+                            child: Icon(
+                              Icons.local_shipping_outlined,
+                              color: colorScheme.onPrimary,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'TardiAfrica',
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
                       ),
                       if (isAuthenticated)
@@ -73,24 +90,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.chat_bubble_outline_rounded),
+                              icon: Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                               onPressed: () => context.push('/conversations'),
                             ),
                             GestureDetector(
                               onTap: () => context.push('/profile'),
                               child: CircleAvatar(
-                                radius: 24,
-                                backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                                radius: 20,
+                                backgroundColor: colorScheme.primary.withOpacity(0.15),
                                 backgroundImage:
                                     profile?.avatarUrl != null ? NetworkImage(profile!.avatarUrl!) : null,
                                 child: profile?.avatarUrl == null
                                     ? Text(
                                         (profile?.fullName.isNotEmpty ?? false)
                                             ? profile!.fullName[0].toUpperCase()
-                                            : '',
-                                        style: const TextStyle(
-                                          color: AppColors.primary,
+                                            : '?',
+                                        style: TextStyle(
+                                          color: colorScheme.primary,
                                           fontWeight: FontWeight.bold,
+                                          fontSize: 16,
                                         ),
                                       )
                                     : null,
@@ -105,8 +126,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             OutlinedButton(
                               onPressed: _goToLogin,
                               style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 38),
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                minimumSize: const Size(0, 36),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                side: BorderSide(color: colorScheme.primary),
+                                foregroundColor: colorScheme.primary,
                               ),
                               child: const Text('Connexion'),
                             ),
@@ -114,8 +137,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ElevatedButton(
                               onPressed: () => context.push('/signup'),
                               style: ElevatedButton.styleFrom(
-                                minimumSize: const Size(0, 38),
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                minimumSize: const Size(0, 36),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                backgroundColor: colorScheme.primary,
+                                foregroundColor: colorScheme.onPrimary,
                               ),
                               child: const Text("S'inscrire"),
                             ),
@@ -125,25 +150,54 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
               ),
+
+              // --- Salutation / accroche ---
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: Text(
+                    isAuthenticated && profile != null
+                        ? 'Bonjour ${profile.fullName.split(' ').first}'
+                        : 'Trouvez un voyageur pour votre colis',
+                    style: textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+
+              // --- Barre de recherche ---
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                   child: GestureDetector(
                     onTap: () => context.push('/search'),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkSurface : Colors.grey.shade100,
+                        color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+                        border: Border.all(
+                          color: colorScheme.outlineVariant,
+                          width: 1,
+                        ),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.search_rounded, color: Colors.grey.shade500),
+                          Icon(
+                            Icons.search_rounded,
+                            color: colorScheme.onSurfaceVariant,
+                            size: 22,
+                          ),
                           const SizedBox(width: 10),
-                          Text(
-                            'Où voulez-vous envoyer un colis ?',
-                            style: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+                          Expanded(
+                            child: Text(
+                              'Où voulez-vous envoyer un colis ?',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -151,18 +205,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
               ),
+
+              // --- Bannière action rapide ---
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                   child: Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.primary, AppColors.primaryDark],
+                      gradient: LinearGradient(
+                        colors: [colorScheme.primary, colorScheme.primary.withOpacity(0.8)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: colorScheme.primary.withOpacity(0.3),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
                     ),
                     child: Row(
                       children: [
@@ -170,14 +233,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Vous voyagez bientôt ?',
-                                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                                style: TextStyle(
+                                  color: colorScheme.onPrimary,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               const SizedBox(height: 4),
-                              const Text(
+                              Text(
                                 'Proposez votre espace bagage et gagnez de l\'argent',
-                                style: TextStyle(color: Colors.white70, fontSize: 13),
+                                style: TextStyle(
+                                  color: colorScheme.onPrimary.withOpacity(0.8),
+                                  fontSize: 13,
+                                ),
                               ),
                               const SizedBox(height: 14),
                               ElevatedButton(
@@ -189,45 +259,79 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   }
                                 },
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: AppColors.primaryDark,
+                                  backgroundColor: colorScheme.onPrimary,
+                                  foregroundColor: colorScheme.primary,
                                   minimumSize: const Size(0, 38),
                                   padding: const EdgeInsets.symmetric(horizontal: 18),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
                                 ),
-                                child: const Text('Publier un voyage', style: TextStyle(fontWeight: FontWeight.w600)),
+                                child: const Text(
+                                  'Publier un voyage',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(Icons.luggage_rounded, color: Colors.white24, size: 64),
+                        Icon(
+                          Icons.luggage_rounded,
+                          color: colorScheme.onPrimary.withOpacity(0.2),
+                          size: 64,
+                        ),
                       ],
                     ),
                   ),
                 ),
               ),
+
+              // --- Titre section ---
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Voyages disponibles', style: Theme.of(context).textTheme.titleLarge),
+                      Text(
+                        'Voyages disponibles',
+                        style: textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
                       if (isAuthenticated)
                         TextButton(
                           onPressed: () => context.push('/my-trips'),
-                          child: const Text('Mes voyages'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: colorScheme.primary,
+                          ),
+                          child: Text(
+                            'Mes voyages',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w500,
+                              color: colorScheme.primary,
+                            ),
+                          ),
                         ),
                     ],
                   ),
                 ),
               ),
+
+              // --- Feed des voyages ---
               tripsAsync.when(
                 loading: () => const SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 60),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: CircularProgressIndicator(strokeWidth: 3),
+                      ),
+                    ),
                   ),
                 ),
                 error: (error, _) => SliverToBoxAdapter(
@@ -236,12 +340,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: Center(
                       child: Column(
                         children: [
-                          Icon(Icons.error_outline_rounded, size: 40, color: Colors.grey.shade400),
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 48,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                           const SizedBox(height: 12),
-                          const Text('Impossible de charger les voyages'),
+                          Text(
+                            'Impossible de charger les voyages',
+                            style: textTheme.bodyLarge?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           TextButton(
                             onPressed: () => ref.invalidate(availableTripsProvider),
+                            style: TextButton.styleFrom(
+                              foregroundColor: colorScheme.primary,
+                            ),
                             child: const Text('Réessayer'),
                           ),
                         ],
@@ -257,11 +373,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Center(
                           child: Column(
                             children: [
-                              Icon(Icons.travel_explore_rounded, size: 48, color: Colors.grey.shade400),
-                              const SizedBox(height: 12),
+                              Icon(
+                                Icons.travel_explore_rounded,
+                                size: 64,
+                                color: colorScheme.onSurfaceVariant.withOpacity(0.5),
+                              ),
+                              const SizedBox(height: 16),
                               Text(
-                                'Aucun voyage disponible pour le moment',
-                                style: Theme.of(context).textTheme.bodyMedium,
+                                'Aucun voyage disponible',
+                                style: textTheme.titleMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Revenez plus tard ou publiez votre voyage',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                                 textAlign: TextAlign.center,
                               ),
                             ],

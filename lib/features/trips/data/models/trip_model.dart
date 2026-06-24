@@ -14,6 +14,7 @@ class TripModel extends TripEntity {
     required super.departureTime,
     required super.availableWeight,
     required super.pricePerKg,
+    required super.currency, // ✅ AJOUTÉ
     super.description,
     super.requestDeadline,
     super.dropZone,
@@ -34,6 +35,7 @@ class TripModel extends TripEntity {
       departureTime: map['departureTime'] as String,
       availableWeight: (map['availableWeight'] as num).toDouble(),
       pricePerKg: (map['pricePerKg'] as num).toDouble(),
+      currency: map['currency'] as String? ?? 'FCFA', // ✅ AJOUTÉ avec valeur par défaut
       description: map['description'] as String?,
       requestDeadline: map['requestDeadline'] != null
           ? DateTime.parse(map['requestDeadline'] as String)
@@ -56,6 +58,7 @@ class TripModel extends TripEntity {
       'departureTime': departureTime,
       'availableWeight': availableWeight,
       'pricePerKg': pricePerKg,
+      'currency': currency, // ✅ AJOUTÉ
       'description': description,
       'requestDeadline': requestDeadline?.toIso8601String(),
       'dropZone': dropZone,
@@ -63,5 +66,28 @@ class TripModel extends TripEntity {
       'status': status.value,
       'createdAt': createdAt.toIso8601String(),
     };
+  }
+
+  /// Convertit en Map pour la mise à jour (ne modifie que les champs non null)
+  Map<String, dynamic> toUpdateMap() {
+    final map = <String, dynamic>{
+      'departureCountry': departureCountry,
+      'departureCity': departureCity,
+      'arrivalCountry': arrivalCountry,
+      'arrivalCity': arrivalCity,
+      'departureDate': departureDate.toIso8601String(),
+      'departureTime': departureTime,
+      'availableWeight': availableWeight,
+      'pricePerKg': pricePerKg,
+      'currency': currency, // ✅ AJOUTÉ
+      'status': status.value,
+    };
+
+    if (description != null) map['description'] = description;
+    if (requestDeadline != null) map['requestDeadline'] = requestDeadline!.toIso8601String();
+    if (dropZone != null) map['dropZone'] = dropZone;
+    if (acceptedPackageTypes.isNotEmpty) map['acceptedPackageTypes'] = acceptedPackageTypes;
+
+    return map;
   }
 }

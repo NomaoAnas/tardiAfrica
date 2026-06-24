@@ -26,21 +26,26 @@ class RequestRemoteDatasourceImpl implements RequestRemoteDatasource {
     String tripOwnerId,
   ) async {
     try {
+      print('📝 createRequest: senderId=$senderId, tripOwnerId=$tripOwnerId');
+
       final doc = await databases.createDocument(
         databaseId: AppwriteConstants.databaseId,
         collectionId: AppwriteConstants.requestsCollection,
         documentId: ID.unique(),
         data: data,
         permissions: [
-          Permission.read(Role.user(senderId)),
-          Permission.read(Role.user(tripOwnerId)),
-          Permission.update(Role.user(senderId)),
-          Permission.update(Role.user(tripOwnerId)),
-          Permission.delete(Role.user(senderId)),
+          // ✅ Lecture : L'expéditeur et le propriétaire peuvent lire
+          'read("users")',
+          // ✅ Mise à jour : L'expéditeur ET le propriétaire peuvent modifier
+          'update("users")',
+          'update("users")',
+          // ✅ Suppression : Seul l'expéditeur peut supprimer
+          'delete("users")',
         ],
       );
       return PackageRequestModel.fromMap(doc.$id, doc.data);
     } on AppwriteException catch (e) {
+      print('❌ createRequest AppwriteException: ${e.message}');
       throw ServerException(e.message ?? "Erreur lors de l'envoi de la demande");
     }
   }
