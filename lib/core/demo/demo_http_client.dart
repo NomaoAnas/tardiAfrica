@@ -34,6 +34,7 @@ class DemoHttpClient extends http.BaseClient {
       body: raw.isEmpty ? null : raw,
     )) as Map<String, dynamic>;
 
+    DemoBridge.log('reçu ${request.method} $path ${reply['status']}');
     return _json(request, reply['status'] as int, reply['body']);
   }
 

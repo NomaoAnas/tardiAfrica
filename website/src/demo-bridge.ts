@@ -74,6 +74,7 @@ function on(event: string, cb: (json: string) => void): void {
     if (token) localStorage.setItem(TOKEN_KEY, token);
     else localStorage.removeItem(TOKEN_KEY);
   },
+  log: (line: string) => log(`dart ${line}`),
   email: DEMO_EMAIL,
   password: DEMO_PASSWORD,
   otp: DEMO_OTP,

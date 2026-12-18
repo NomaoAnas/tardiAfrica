@@ -1,5 +1,6 @@
 // lib/features/profile/presentation/providers/profile_providers.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/demo/demo_bridge.dart';
 import '../../../../core/network/network_providers.dart';
 import '../../data/datasources/profile_remote_datasource.dart';
 import '../../data/repositories/profile_repository_impl.dart';
@@ -68,6 +69,7 @@ class MyProfileNotifier extends StateNotifier<MyProfileState> {
   Future<void> loadProfile(String userId) async {
     state = state.copyWith(isLoading: true, clearError: true);
     final result = await _getProfile(userId);
+    DemoBridge.log('profil : ${result.fold((f) => 'échec ${f.message}', (p) => 'ok')} monté=$mounted');
     result.fold(
       (failure) => state = state.copyWith(isLoading: false, errorMessage: failure.message),
       (profile) => state = state.copyWith(isLoading: false, profile: profile),

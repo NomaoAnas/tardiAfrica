@@ -15,6 +15,7 @@ extension type _Bridge._(JSObject _) implements JSObject {
   external void emit(JSString event, JSString json);
   external JSString? getToken();
   external void setToken(JSString? token);
+  external void log(JSString line);
 }
 
 /// Appels vers `window.TardiDemo` (voir website/src/demo-bridge.ts).
@@ -48,4 +49,7 @@ class DemoBridge {
   static String? readToken() => _bridge?.getToken()?.toDart;
 
   static void writeToken(String? token) => _bridge?.setToken(token?.toJS);
+
+  /// Diagnostic temporaire : ajoute une ligne au journal de la démo.
+  static void log(String line) => _bridge?.log(line.toJS);
 }

@@ -1,10 +1,14 @@
 // lib/main.dart
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'core/demo/demo_bridge.dart';
+import 'core/demo/demo_mode.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/settings/presentation/providers/theme_provider.dart';
@@ -24,6 +28,20 @@ Future<void> main() async {
       systemNavigationBarColor: Colors.transparent,
     ),
   );
+
+  if (kDemoMode) {
+    // Diagnostic temporaire de la démo web.
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) {
+      DemoBridge.log('erreur Flutter : ${details.exceptionAsString()}'.split('\n').first);
+      previous?.call(details);
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      DemoBridge.log('erreur : $error'.split('\n').first);
+      DemoBridge.log(stack.toString().split('\n').take(4).join(' | '));
+      return false;
+    };
+  }
 
   runApp(const ProviderScope(child: TardiAfricaApp()));
 }

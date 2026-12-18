@@ -1,5 +1,6 @@
 // lib/features/auth/presentation/providers/auth_providers.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/demo/demo_bridge.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/network_providers.dart';
@@ -128,7 +129,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> _checkCurrentSession() async {
     state = state.copyWith(isLoading: true, isCheckingSession: true, clearError: true);
 
+    DemoBridge.log('session : vérification');
     final result = await _getCurrentUser();
+    DemoBridge.log('session : ${result.fold((f) => 'échec ${f.message}', (u) => 'ok ${u?.id}')} monté=$mounted');
     if (!mounted) return;
 
     result.fold(

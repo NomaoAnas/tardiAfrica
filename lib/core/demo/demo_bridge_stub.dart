@@ -20,4 +20,6 @@ class DemoBridge {
   static String? readToken() => null;
 
   static void writeToken(String? token) {}
+
+  static void log(String line) {}
 }
