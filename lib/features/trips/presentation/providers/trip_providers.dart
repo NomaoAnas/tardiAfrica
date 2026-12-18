@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/demo/demo_bridge.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/network/network_providers.dart';
 import '../../data/datasources/trip_remote_datasource.dart';
@@ -187,9 +186,7 @@ final tripDetailProvider = FutureProvider.family<TripEntity, String>((ref, tripI
 /// Feed des voyages disponibles pour l'accueil
 final availableTripsProvider = FutureProvider.autoDispose<List<TripEntity>>((ref) async {
   final usecase = ref.watch(getAvailableTripsUsecaseProvider);
-  ref.onDispose(() => DemoBridge.log('voyages : fournisseur libéré'));
   final result = await usecase();
-  DemoBridge.log('voyages : ${result.fold((f) => 'échec ${f.message}', (t) => '${t.length} voyages')}');
   return result.fold(
     (failure) => throw Exception(failure.message),
     (trips) => trips,

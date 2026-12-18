@@ -66,7 +66,11 @@ class ApiClient {
 
     final future = _withRetry(
       () => _send(() async => _http.get(uri, headers: await _headers(json: false))),
-    ).whenComplete(() => _inFlight.remove(key));
+    ).whenComplete(() {
+      // Bloc et non `=>` : `remove` renvoie ce même Future, et whenComplete
+      // attendrait alors la fin de la requête… qui l'attend elle-même.
+      _inFlight.remove(key);
+    });
 
     _inFlight[key] = future;
     return future;
