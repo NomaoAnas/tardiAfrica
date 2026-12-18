@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Journal démo mobile</title>
+<body style="font:13px/1.5 ui-monospace,monospace;padding:16px;background:#fff;color:#111">
+<h1 style="font:600 16px system-ui">Journal de la démo mobile</h1>
+<pre id="j"></pre>
+<script>document.getElementById('j').textContent=(JSON.parse(localStorage.getItem('tardiafrica-mobile-log')||'[]')).join('\n')||'(vide)';</script>
+</body></html>

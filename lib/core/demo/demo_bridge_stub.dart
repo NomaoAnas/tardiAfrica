@@ -16,4 +16,8 @@ class DemoBridge {
   static void on(String event, void Function(String json) callback) {}
 
   static void emit(String event, String json) {}
+
+  static String? readToken() => null;
+
+  static void writeToken(String? token) {}
 }

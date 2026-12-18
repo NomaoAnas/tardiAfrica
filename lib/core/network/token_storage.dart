@@ -1,5 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../demo/demo_bridge.dart';
+import '../demo/demo_mode.dart';
+
 /// Conserve le JWT émis par l'API Node.
 ///
 /// Le token remplace le cookie de session Appwrite : il est stocké dans le
@@ -22,6 +25,13 @@ class TokenStorage {
 
   static Future<String?> read() async {
     if (_loaded) return _cached;
+    // La démo web n'a pas besoin du stockage chiffré : le jeton de démo
+    // n'ouvre que des données fictives, gardées dans ce navigateur.
+    if (kDemoMode) {
+      _cached = DemoBridge.readToken();
+      _loaded = true;
+      return _cached;
+    }
     try {
       _cached = await _storage.read(key: _key);
     } catch (_) {
@@ -36,6 +46,10 @@ class TokenStorage {
   static Future<void> write(String token) async {
     _cached = token;
     _loaded = true;
+    if (kDemoMode) {
+      DemoBridge.writeToken(token);
+      return;
+    }
     try {
       await _storage.write(key: _key, value: token);
     } catch (_) {
@@ -46,6 +60,10 @@ class TokenStorage {
   static Future<void> clear() async {
     _cached = null;
     _loaded = true;
+    if (kDemoMode) {
+      DemoBridge.writeToken(null);
+      return;
+    }
     try {
       await _storage.delete(key: _key);
     } catch (_) {
