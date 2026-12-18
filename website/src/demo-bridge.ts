@@ -12,7 +12,17 @@ type Reply = { status: number; body: unknown };
 const transport = new DemoTransport();
 const internal = transport as unknown as { token: string | null };
 
-async function call(method: Method, path: string, bearer: string | null, query: string | null, body: string | null): Promise<string> {
+// Le jeton est posé sur le transport le temps d'un appel : les appels passent
+// donc un par un, sinon deux requêtes simultanées se volent leur session.
+let queue: Promise<unknown> = Promise.resolve();
+
+function call(method: Method, path: string, bearer: string | null, query: string | null, body: string | null): Promise<string> {
+  const run = queue.then(() => callNow(method, path, bearer, query, body));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function callNow(method: Method, path: string, bearer: string | null, query: string | null, body: string | null): Promise<string> {
   // Le jeton vient de l'application Flutter : on ne touche pas à celui du site.
   internal.token = bearer || null;
   let reply: Reply;
