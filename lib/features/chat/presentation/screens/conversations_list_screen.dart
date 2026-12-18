@@ -2,11 +2,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/entities/user_summary.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/widgets/app_avatar.dart';
+import '../../../../core/widgets/app_skeleton.dart';
+import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../../profile/presentation/providers/profile_providers.dart';
+import '../../../requests/presentation/widgets/request_card.dart';
 import '../../domain/entities/conversation_entity.dart';
 import '../providers/chat_providers.dart';
+import 'chat_screen.dart';
 
 class ConversationsListScreen extends ConsumerWidget {
   const ConversationsListScreen({super.key});
@@ -14,146 +22,58 @@ class ConversationsListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authNotifierProvider).user;
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
 
     if (user == null) {
       return Scaffold(
-        backgroundColor: colorScheme.surface,
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.chat_bubble_outline_rounded,
-                size: 64,
-                color: colorScheme.onSurfaceVariant.withOpacity(0.3),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                "Connectez-vous pour voir vos messages",
-                style: textTheme.titleMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () => context.push('/login'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(
-                  'Se connecter',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        appBar: AppBar(title: const Text('Messages')),
+        body: EmptyStateView(
+          icon: Icons.lock_outline_rounded,
+          title: 'Connectez-vous',
+          message: 'Vos échanges avec les voyageurs et les expéditeurs '
+              'apparaîtront ici.',
+          actionLabel: 'Se connecter',
+          onAction: () => context.push('/login?redirect=/conversations'),
         ),
       );
     }
 
-    final conversationsAsync = ref.watch(myConversationsByUserProvider(user.id));
+    final conversationsAsync = ref.watch(conversationsNotifierProvider);
+    final notifier = ref.read(conversationsNotifierProvider.notifier);
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-        title: Text(
-          'Messages',
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Messages')),
       body: conversationsAsync.when(
-        loading: () => Center(
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              color: colorScheme.primary,
-            ),
-          ),
-        ),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.error_outline_rounded,
-                size: 48,
-                color: colorScheme.error,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Erreur : $e',
-                style: textTheme.bodyLarge?.copyWith(
-                  color: colorScheme.error,
-                ),
-              ),
-            ],
-          ),
+        loading: () => const ListRowSkeleton(),
+        error: (error, _) => ErrorStateView(
+          message: 'Vos conversations n\'ont pas pu être chargées.',
+          onRetry: notifier.refresh,
         ),
         data: (conversations) {
           if (conversations.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.inbox_rounded,
-                    size: 64,
-                    color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    "Aucune conversation",
-                    style: textTheme.titleMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Commencez à échanger avec un voyageur',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+            return EmptyStateView(
+              icon: Icons.forum_outlined,
+              title: 'Aucune conversation',
+              message: 'Contactez un voyageur depuis l\'annonce de son trajet '
+                  'pour démarrer un échange.',
+              actionLabel: 'Parcourir les voyages',
+              onAction: () => context.go('/search'),
             );
           }
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: conversations.length,
-            separatorBuilder: (_, __) => Divider(
-              height: 1,
-              color: colorScheme.outlineVariant,
+
+          return RefreshIndicator(
+            onRefresh: notifier.refresh,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              itemCount: conversations.length,
+              separatorBuilder: (_, __) => Padding(
+                padding: const EdgeInsets.only(left: 76),
+                child: Divider(height: 1, color: context.tokens.border),
+              ),
+              itemBuilder: (context, index) => _ConversationTile(
+                conversation: conversations[index],
+                currentUserId: user.id,
+              ),
             ),
-            itemBuilder: (context, index) {
-              final conversation = conversations[index];
-              final otherUserId = conversation.otherParticipant(user.id);
-              return _ConversationTile(
-                conversation: conversation,
-                otherUserId: otherUserId,
-                colorScheme: colorScheme,
-                textTheme: textTheme,
-              );
-            },
           );
         },
       ),
@@ -162,130 +82,129 @@ class ConversationsListScreen extends ConsumerWidget {
 }
 
 class _ConversationTile extends ConsumerWidget {
-  final ConversationEntity conversation;
-  final String otherUserId;
-  final ColorScheme colorScheme;
-  final TextTheme textTheme;
+  const _ConversationTile({required this.conversation, required this.currentUserId});
 
-  const _ConversationTile({
-    required this.conversation,
-    required this.otherUserId,
-    required this.colorScheme,
-    required this.textTheme,
-  });
+  final ConversationEntity conversation;
+  final String currentUserId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final otherProfileAsync = ref.watch(_otherProfileProvider(otherUserId));
+    final tokens = context.tokens;
+    final partnerId = conversation.otherParticipant(currentUserId);
+    // Le résumé embarqué par l'API suffit ; le profil n'est chargé qu'à défaut.
+    final embedded = conversation.partnerOf(currentUserId);
+    final partner = embedded ??
+        (partnerId.isEmpty ? null : ref.watch(requestPartyProvider(partnerId)).valueOrNull);
 
-    return otherProfileAsync.when(
-      loading: () => ListTile(
-        leading: CircleAvatar(
-          radius: 24,
-          backgroundColor: colorScheme.primary.withOpacity(0.1),
-          child: Icon(
-            Icons.person_rounded,
-            color: colorScheme.primary.withOpacity(0.5),
-            size: 24,
-          ),
+    final name = partner?.fullName ?? 'Membre TardiAfrica';
+    final unread = conversation.unreadCount;
+    final isMineLast = conversation.lastSenderId == currentUserId;
+
+    return InkWell(
+      onTap: () => context.push(
+        '/chat/${conversation.id}',
+        extra: _partnerArgs(partnerId, partner),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
         ),
-        title: Text(
-          'Chargement...',
-          style: textTheme.bodyMedium?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
+        child: Row(
+          children: [
+            AppAvatar(
+              name: name,
+              imageUrl: partner?.avatarUrl,
+              size: 48,
+              isVerified: partner?.isVerified ?? false,
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.texts.titleSmall?.copyWith(
+                            fontWeight: unread > 0 ? FontWeight.w700 : null,
+                          ),
+                        ),
+                      ),
+                      if (conversation.lastMessageAt != null) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          _relativeTime(conversation.lastMessageAt!),
+                          style: context.texts.labelSmall?.copyWith(
+                            color: unread > 0 ? context.colors.primary : null,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          conversation.lastMessage == null
+                              ? 'Aucun message pour l\'instant'
+                              : '${isMineLast ? 'Vous : ' : ''}${conversation.lastMessage}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.texts.bodyMedium?.copyWith(
+                            color: conversation.lastMessage == null
+                                ? tokens.textTertiary
+                                : unread > 0
+                                    ? tokens.textPrimary
+                                    : tokens.textSecondary,
+                            fontWeight: unread > 0 ? FontWeight.w600 : null,
+                            fontStyle: conversation.lastMessage == null
+                                ? FontStyle.italic
+                                : FontStyle.normal,
+                          ),
+                        ),
+                      ),
+                      if (unread > 0) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Badge(
+                          label: Text(unread > 99 ? '99+' : '$unread'),
+                          backgroundColor: context.colors.primary,
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      error: (_, __) => const SizedBox.shrink(),
-      data: (profile) {
-        final isOnline = false; // À remplacer par la vraie logique
-
-        return ListTile(
-          leading: Stack(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: colorScheme.primary.withOpacity(0.1),
-                backgroundImage: profile.avatarUrl != null ? NetworkImage(profile.avatarUrl!) : null,
-                child: profile.avatarUrl == null
-                    ? Text(
-                        profile.fullName.isNotEmpty ? profile.fullName[0].toUpperCase() : '?',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.primary,
-                        ),
-                      )
-                    : null,
-              ),
-              if (isOnline)
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: Colors.green,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: colorScheme.surface,
-                        width: 2,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          title: Text(
-            profile.fullName,
-            style: textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          subtitle: Text(
-            conversation.lastMessage ?? 'Démarrer la conversation',
-            style: textTheme.bodyMedium?.copyWith(
-              color: conversation.lastMessage != null
-                  ? colorScheme.onSurfaceVariant
-                  : colorScheme.onSurfaceVariant.withOpacity(0.5),
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: conversation.lastMessage != null
-              ? Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '1', // À remplacer par le vrai nombre de messages non lus
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onPrimary,
-                    ),
-                  ),
-                )
-              : null,
-          onTap: () => context.push('/chat/${conversation.id}', extra: profile.fullName),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        );
-      },
     );
   }
-}
 
-final _otherProfileProvider = FutureProvider.family((ref, String userId) async {
-  final usecase = ref.watch(getProfileUsecaseProvider);
-  final result = await usecase(userId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (profile) => profile,
-  );
-});
+  static ChatPartner _partnerArgs(String partnerId, UserSummary? partner) => ChatPartner(
+        name: partner?.fullName ?? 'Membre TardiAfrica',
+        userId: partnerId.isEmpty ? null : partnerId,
+        avatarUrl: partner?.avatarUrl,
+        isVerified: partner?.isVerified ?? false,
+      );
+
+  /// Horodatage court, comme dans une messagerie : l'heure aujourd'hui, le
+  /// jour cette semaine, la date au-delà.
+  static String _relativeTime(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    final days = today.difference(day).inDays;
+
+    if (days == 0) return DateFormat('HH:mm').format(date);
+    if (days == 1) return 'Hier';
+    if (days < 7) return DateFormat('EEE', 'fr_FR').format(date);
+    return DateFormat('d MMM', 'fr_FR').format(date);
+  }
+}

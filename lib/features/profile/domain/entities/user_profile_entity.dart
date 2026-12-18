@@ -31,6 +31,31 @@ class UserProfileEntity extends Equatable {
     this.verificationStatus = VerificationStatus.none,
   });
 
+  UserProfileEntity copyWith({
+    String? fullName,
+    String? publicId,
+    String? phone,
+    String? avatarUrl,
+    String? country,
+    String? city,
+    VerificationStatus? verificationStatus,
+  }) {
+    return UserProfileEntity(
+      userId: userId,
+      publicId: publicId ?? this.publicId,
+      fullName: fullName ?? this.fullName,
+      email: email,
+      phone: phone ?? this.phone,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      country: country ?? this.country,
+      city: city ?? this.city,
+      ratingAvg: ratingAvg,
+      ratingCount: ratingCount,
+      isVerified: isVerified,
+      verificationStatus: verificationStatus ?? this.verificationStatus,
+    );
+  }
+
   @override
   List<Object?> get props => [
         userId,

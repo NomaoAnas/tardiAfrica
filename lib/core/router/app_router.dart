@@ -1,21 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../features/auth/presentation/providers/auth_providers.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/otp_verification_screen.dart';
+import '../../features/auth/presentation/screens/security_screen.dart';
 import '../../features/auth/presentation/screens/signup_screen.dart';
 import '../../features/chat/presentation/providers/chat_providers.dart';
 import '../../features/chat/presentation/screens/chat_screen.dart';
 import '../../features/chat/presentation/screens/conversations_list_screen.dart';
+import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
+import '../../features/moderation/presentation/screens/moderation_screen.dart';
+import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/profile/presentation/screens/edit_profile_screen.dart';
 import '../../features/profile/presentation/screens/my_profile_screen.dart';
 import '../../features/profile/presentation/screens/public_profile_screen.dart';
 import '../../features/requests/presentation/screens/create_request_screen.dart';
 import '../../features/requests/presentation/screens/my_requests_screen.dart';
+import '../../features/requests/presentation/screens/received_requests_screen.dart';
+import '../../features/requests/presentation/screens/request_detail_screen.dart';
 import '../../features/requests/presentation/screens/trip_requests_screen.dart';
+import '../../features/reviews/presentation/screens/leave_review_screen.dart';
+import '../../features/safety/presentation/screens/blocked_users_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
+import '../../features/trips/domain/entities/trip_entity.dart';
 import '../../features/trips/presentation/providers/trip_providers.dart';
 import '../../features/trips/presentation/screens/create_trip_screen.dart';
 import '../../features/trips/presentation/screens/edit_trip_screen.dart';
@@ -23,31 +33,34 @@ import '../../features/trips/presentation/screens/my_trips_screen.dart';
 import '../../features/trips/presentation/screens/search_trips_screen.dart';
 import '../../features/trips/presentation/screens/trip_detail_screen.dart';
 import '../../features/verification/presentation/screens/request_verification_screen.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_dimens.dart';
+import '../widgets/state_views.dart';
+import 'main_shell.dart';
 
+/// Fait re-évaluer les redirections du routeur quand l'état d'authentification
+/// change, sans reconstruire le routeur lui-même.
 class GoRouterRefreshNotifier extends ChangeNotifier {
   GoRouterRefreshNotifier(Ref ref) {
-    ref.listen<AuthState>(
-      authNotifierProvider,
-      (previous, next) {
-        if (previous == null) {
-          notifyListeners();
-          return;
-        }
+    ref.listen<AuthState>(authNotifierProvider, (previous, next) {
+      if (previous == null) {
+        notifyListeners();
+        return;
+      }
 
-        final authChanged = previous.isAuthenticated != next.isAuthenticated;
-        final checkingChanged = previous.isCheckingSession != next.isCheckingSession;
+      final authChanged = previous.isAuthenticated != next.isAuthenticated;
+      final checkingChanged = previous.isCheckingSession != next.isCheckingSession;
 
-        if (authChanged || checkingChanged) {
-          notifyListeners();
-        }
-      },
-    );
+      if (authChanged || checkingChanged) notifyListeners();
+    });
   }
 }
 
 final _goRouterRefreshProvider = Provider<GoRouterRefreshNotifier>((ref) {
   return GoRouterRefreshNotifier(ref);
 });
+
+final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 const _protectedRoutes = [
   '/profile',
@@ -58,183 +71,272 @@ const _protectedRoutes = [
   '/conversations',
   '/settings',
   '/request-verification',
+  '/received-requests',
+  '/notifications',
+  '/dashboard',
+  '/security',
+  '/blocked-users',
+  '/moderation',
+];
+
+const _protectedPrefixes = [
+  '/create-request/',
+  '/trip-requests/',
+  '/chat/',
+  '/start-conversation/',
+  '/edit-trip/',
+  '/request/',
+  '/review/',
 ];
 
 bool _isProtected(String location) {
   if (_protectedRoutes.contains(location)) return true;
-  if (location.startsWith('/create-request/')) return true;
-  if (location.startsWith('/trip-requests/')) return true;
-  if (location.startsWith('/chat/')) return true;
-  if (location.startsWith('/start-conversation/')) return true;
-  if (location.startsWith('/edit-trip/')) return true;
-  return false;
+  return _protectedPrefixes.any(location.startsWith);
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = ref.watch(_goRouterRefreshProvider);
 
   return GoRouter(
+    navigatorKey: _rootNavigatorKey,
     initialLocation: '/splash',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final authState = ref.read(authNotifierProvider);
       final location = state.matchedLocation;
 
-      // 🔥 Laisse le splash s'afficher pendant la vérification
+      // Tant que la session n'est pas tranchée, on reste sur le splash : cela
+      // évite un aller-retour visible login -> accueil au démarrage.
       if (authState.isCheckingSession) {
         return location == '/splash' ? null : '/splash';
       }
 
-      // Après la vérification, plus de splash
       if (location == '/splash') {
         return authState.isAuthenticated ? '/home' : '/login';
       }
 
-      // ✅ Routes d'authentification (login, signup, otp)
       final isAuthRoute = ['/login', '/signup', '/otp-verification'].contains(location);
+      if (authState.isAuthenticated && isAuthRoute) return '/home';
 
-      // Si authentifié et sur une route d'auth → home
-      if (authState.isAuthenticated && isAuthRoute) {
-        return '/home';
-      }
-
-      // Si non authentifié et route protégée → login
       if (!authState.isAuthenticated && _isProtected(location)) {
         return '/login?redirect=$location';
       }
 
-      // Sinon, laisser passer
+      // L'API refuserait de toute façon : on évite d'afficher un écran vide.
+      if (location == '/moderation' && !(authState.user?.isAdmin ?? false)) {
+        return '/home';
+      }
+
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/splash', 
-        builder: (context, state) => const SplashScreen(),
-      ),
+      GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
       GoRoute(
         path: '/login',
-        builder: (context, state) {
-          final redirect = state.uri.queryParameters['redirect'];
-          return LoginScreen(redirectTo: redirect);
-        },
+        builder: (context, state) => LoginScreen(
+          redirectTo: state.uri.queryParameters['redirect'],
+        ),
       ),
       GoRoute(path: '/signup', builder: (context, state) => const SignupScreen()),
       GoRoute(
         path: '/otp-verification',
         builder: (context, state) {
-          final data = state.extra as Map<String, dynamic>? ?? {};
+          final data = state.extra as Map<String, dynamic>? ?? const {};
           return OtpVerificationScreen(
-            email: data['email'] ?? '',
-            userId: data['userId'] ?? '',
+            email: data['email'] as String? ?? '',
+            userId: data['userId'] as String? ?? '',
             isNewAccount: data['isNewAccount'] as bool? ?? false,
           );
         },
       ),
-      GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
-      GoRoute(path: '/profile', builder: (context, state) => const MyProfileScreen()),
+
+      // Les quatre destinations de la barre de navigation. Chaque branche
+      // conserve son état, les écrans secondaires s'empilent par-dessus.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => MainShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/home', builder: (context, state) => const HomeScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/search', builder: (context, state) => const SearchTripsScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/conversations',
+                builder: (context, state) => const ConversationsListScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/profile', builder: (context, state) => const MyProfileScreen())],
+          ),
+        ],
+      ),
+
       GoRoute(path: '/edit-profile', builder: (context, state) => const EditProfileScreen()),
       GoRoute(
         path: '/public-profile/:userId',
-        builder: (context, state) {
-          final userId = state.pathParameters['userId']!;
-          return PublicProfileScreen(userId: userId);
-        },
+        builder: (context, state) => PublicProfileScreen(
+          userId: state.pathParameters['userId']!,
+        ),
       ),
       GoRoute(path: '/my-trips', builder: (context, state) => const MyTripsScreen()),
       GoRoute(path: '/create-trip', builder: (context, state) => const CreateTripScreen()),
       GoRoute(
         path: '/edit-trip/:tripId',
-        builder: (context, state) {
-          final tripId = state.pathParameters['tripId']!;
-          return Consumer(
-            builder: (context, ref, _) {
-              final tripAsync = ref.watch(tripDetailProvider(tripId));
-              return tripAsync.when(
-                loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-                error: (e, _) => Scaffold(body: Center(child: Text('Erreur : $e'))),
-                data: (trip) => EditTripScreen(trip: trip),
-              );
-            },
-          );
-        },
+        builder: (context, state) => _TripLoader(
+          tripId: state.pathParameters['tripId']!,
+          builder: (trip) => EditTripScreen(trip: trip),
+        ),
       ),
-      GoRoute(path: '/search', builder: (context, state) => const SearchTripsScreen()),
       GoRoute(
         path: '/trip/:id',
-        builder: (context, state) {
-          final tripId = state.pathParameters['id']!;
-          return TripDetailScreen(tripId: tripId);
-        },
+        builder: (context, state) => TripDetailScreen(tripId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/create-request/:tripId',
-        builder: (context, state) {
-          final tripId = state.pathParameters['tripId']!;
-          return Consumer(
-            builder: (context, ref, _) {
-              final tripAsync = ref.watch(tripDetailProvider(tripId));
-              return tripAsync.when(
-                loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-                error: (e, _) => Scaffold(body: Center(child: Text('Erreur : $e'))),
-                data: (trip) => CreateRequestScreen(trip: trip),
-              );
-            },
-          );
-        },
+        builder: (context, state) => _TripLoader(
+          tripId: state.pathParameters['tripId']!,
+          builder: (trip) => CreateRequestScreen(trip: trip),
+        ),
       ),
       GoRoute(path: '/my-requests', builder: (context, state) => const MyRequestsScreen()),
       GoRoute(
         path: '/trip-requests/:tripId',
-        builder: (context, state) {
-          final tripId = state.pathParameters['tripId']!;
-          return TripRequestsScreen(tripId: tripId);
-        },
+        builder: (context, state) => TripRequestsScreen(
+          tripId: state.pathParameters['tripId']!,
+        ),
       ),
-      GoRoute(path: '/conversations', builder: (context, state) => const ConversationsListScreen()),
+      GoRoute(
+        path: '/request/:id',
+        builder: (context, state) => RequestDetailScreen(requestId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/received-requests',
+        builder: (context, state) => const ReceivedRequestsScreen(),
+      ),
+      GoRoute(
+        path: '/review/:requestId',
+        builder: (context, state) => LeaveReviewScreen(
+          requestId: state.pathParameters['requestId']!,
+          targetName: state.extra as String?,
+        ),
+      ),
+      GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
+      GoRoute(path: '/dashboard', builder: (context, state) => const DashboardScreen()),
+      GoRoute(path: '/security', builder: (context, state) => const SecurityScreen()),
+      GoRoute(path: '/blocked-users', builder: (context, state) => const BlockedUsersScreen()),
+      GoRoute(path: '/moderation', builder: (context, state) => const ModerationScreen()),
       GoRoute(
         path: '/chat/:conversationId',
         builder: (context, state) {
-          final conversationId = state.pathParameters['conversationId']!;
-          final otherUserName = state.extra as String?;
-          return ChatScreen(conversationId: conversationId, otherUserName: otherUserName);
+          final extra = state.extra;
+          return ChatScreen(
+            conversationId: state.pathParameters['conversationId']!,
+            partner: switch (extra) {
+              ChatPartner partner => partner,
+              String name => ChatPartner(name: name),
+              _ => null,
+            },
+          );
         },
       ),
       GoRoute(
         path: '/start-conversation/:otherUserId',
         builder: (context, state) {
-          final otherUserId = state.pathParameters['otherUserId']!;
           final extra = state.extra as Map<String, dynamic>?;
-          final tripId = extra?['tripId'] as String?;
-
-          return Consumer(
-            builder: (context, ref, _) {
-              final user = ref.watch(authNotifierProvider).user;
-              if (user == null) {
-                return const Scaffold(body: Center(child: CircularProgressIndicator()));
-              }
-              final convAsync = ref.watch(
-                conversationProvider((userId: user.id, otherUserId: otherUserId, tripId: tripId)),
-              );
-              return convAsync.when(
-                loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-                error: (e, _) => Scaffold(body: Center(child: Text('Erreur : $e'))),
-                data: (conversation) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    context.pushReplacement('/chat/${conversation.id}');
-                  });
-                  return const Scaffold(body: Center(child: CircularProgressIndicator()));
-                },
-              );
-            },
+          return _ConversationOpener(
+            otherUserId: state.pathParameters['otherUserId']!,
+            tripId: extra?['tripId'] as String?,
           );
         },
       ),
       GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
-      GoRoute(path: '/request-verification', builder: (context, state) => const RequestVerificationScreen()),
+      GoRoute(
+        path: '/request-verification',
+        builder: (context, state) => const RequestVerificationScreen(),
+      ),
     ],
   );
 });
 
+/// Charge un voyage avant d'afficher un écran qui en dépend (édition,
+/// nouvelle demande), avec les mêmes états de chargement et d'erreur partout.
+class _TripLoader extends ConsumerWidget {
+  const _TripLoader({required this.tripId, required this.builder});
+
+  final String tripId;
+  final Widget Function(TripEntity trip) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(tripDetailProvider(tripId)).when(
+          loading: () => const Scaffold(body: LoadingView()),
+          error: (error, _) => Scaffold(
+            appBar: AppBar(),
+            body: ErrorStateView(
+              message: 'Ce voyage est introuvable ou a été supprimé.',
+              onRetry: () => ref.invalidate(tripDetailProvider(tripId)),
+            ),
+          ),
+          data: builder,
+        );
+  }
+}
+
+/// Ouvre (ou crée) la conversation avec un membre, puis bascule sur le chat.
+class _ConversationOpener extends ConsumerWidget {
+  const _ConversationOpener({required this.otherUserId, this.tripId});
+
+  final String otherUserId;
+  final String? tripId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authNotifierProvider).user;
+    if (user == null) return const Scaffold(body: LoadingView());
+
+    return ref
+        .watch(conversationProvider(
+          (userId: user.id, otherUserId: otherUserId, tripId: tripId),
+        ))
+        .when(
+          loading: () => const Scaffold(body: LoadingView(message: 'Ouverture de la discussion…')),
+          error: (error, _) => Scaffold(
+            appBar: AppBar(),
+            body: ErrorStateView(message: error.toString()),
+          ),
+          data: (conversation) {
+            // La redirection doit attendre la fin du build en cours : naviguer
+            // pendant la construction de l'arbre lève une exception.
+            final partner = conversation.partnerOf(user.id);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!context.mounted) return;
+              context.pushReplacement(
+                '/chat/${conversation.id}',
+                extra: ChatPartner(
+                  name: partner?.fullName ?? 'Conversation',
+                  userId: otherUserId,
+                  avatarUrl: partner?.avatarUrl,
+                  isVerified: partner?.isVerified ?? false,
+                ),
+              );
+            });
+            return const Scaffold(body: LoadingView());
+          },
+        );
+  }
+}
+
+/// Écran affiché pendant la vérification de session au démarrage.
+///
+/// Le logo apparaît en fondu plutôt qu'en clignotant : sur une session déjà
+/// valide, l'écran ne dure que quelques centaines de millisecondes et une
+/// animation trop marquée donnerait une impression de lenteur.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -243,19 +345,16 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _animation;
+  late final AnimationController _controller = AnimationController(
+    duration: AppDuration.slow,
+    vsync: this,
+  )..forward();
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(seconds: 1),
-      vsync: this,
-    );
-    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
-    _controller.repeat(reverse: true);
-  }
+  late final Animation<double> _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+
+  late final Animation<double> _rise = Tween<double>(begin: 14, end: 0).animate(
+    CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+  );
 
   @override
   void dispose() {
@@ -267,28 +366,41 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            ScaleTransition(
-              scale: _animation,
-              child: const Icon(
-                Icons.flight_takeoff_rounded,
-                size: 80,
-                color: Colors.blue,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) => Opacity(
+            opacity: _fade.value,
+            child: Transform.translate(offset: Offset(0, _rise.value), child: child),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 88,
+                height: 88,
+                decoration: const BoxDecoration(
+                  gradient: AppColors.brandGradient,
+                  borderRadius: AppRadius.xlAll,
+                ),
+                child: const Icon(Icons.flight_takeoff_rounded, size: 42, color: Colors.white),
               ),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'TardiAfrica',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
+              const SizedBox(height: AppSpacing.xxl),
+              Text('TardiAfrica', style: context.texts.headlineMedium),
+              const SizedBox(height: AppSpacing.sm),
+              Text('Vos colis voyagent avec ceux qui partent', style: context.texts.bodySmall),
+              const SizedBox(height: AppSpacing.xxxl),
+              SizedBox(
+                width: 92,
+                child: ClipRRect(
+                  borderRadius: AppRadius.pillAll,
+                  child: LinearProgressIndicator(
+                    minHeight: 3,
+                    backgroundColor: context.tokens.surfaceMuted,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            const CircularProgressIndicator(),
-          ],
+            ],
+          ),
         ),
       ),
     );

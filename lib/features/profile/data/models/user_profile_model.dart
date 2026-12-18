@@ -18,20 +18,21 @@ class UserProfileModel extends UserProfileEntity {
     super.verificationStatus,
   });
 
-  factory UserProfileModel.fromMap(Map<String, dynamic> map) {
+  factory UserProfileModel.fromJson(Map<String, dynamic> json) {
     return UserProfileModel(
-      userId: map['userId'] as String,
-      publicId: map['publicId'] as String,
-      fullName: map['fullName'] as String,
-      email: map['email'] as String,
-      phone: map['phone'] as String?,
-      avatarUrl: map['avatarUrl'] as String?,
-      country: map['country'] as String?,
-      city: map['city'] as String?,
-      ratingAvg: (map['ratingAvg'] as num?)?.toDouble() ?? 0,
-      ratingCount: (map['ratingCount'] as num?)?.toInt() ?? 0,
-      isVerified: map['isVerified'] as bool? ?? false,
-      verificationStatus: VerificationStatusX.fromString(map['verificationStatus'] as String? ?? 'none'),
+      userId: (json['userId'] ?? json['id']) as String,
+      publicId: json['publicId'] as String,
+      fullName: json['fullName'] as String,
+      email: json['email'] as String? ?? '',
+      phone: json['phone'] as String?,
+      avatarUrl: json['avatarUrl'] as String?,
+      country: json['country'] as String?,
+      city: json['city'] as String?,
+      ratingAvg: (json['ratingAvg'] as num?)?.toDouble() ?? 0,
+      ratingCount: (json['ratingCount'] as num?)?.toInt() ?? 0,
+      isVerified: json['isVerified'] as bool? ?? false,
+      verificationStatus:
+          VerificationStatusX.fromString(json['verificationStatus'] as String? ?? 'none'),
     );
   }
 }

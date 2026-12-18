@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_enums.dart';
-import '../../../../core/network/appwrite_client.dart';
+import '../../../../core/network/network_providers.dart';
 import '../../data/datasources/trip_remote_datasource.dart';
 import '../../data/repositories/trip_repository_impl.dart';
 import '../../domain/entities/trip_entity.dart';
@@ -10,13 +10,14 @@ import '../../domain/usecases/delete_trip_usecase.dart';
 import '../../domain/usecases/get_available_trips_usecase.dart';
 import '../../domain/usecases/get_my_trips_usecase.dart';
 import '../../domain/usecases/get_trip_by_id_usecase.dart';
+import '../../domain/usecases/get_user_trips_usecase.dart';
 import '../../domain/usecases/search_trips_usecase.dart';
 import '../../domain/usecases/update_trip_status_usecase.dart';
 import '../../domain/usecases/update_trip_usecase.dart';
 
 // --- Infrastructure ---
 final tripRemoteDatasourceProvider = Provider<TripRemoteDatasource>((ref) {
-  return TripRemoteDatasourceImpl(AppwriteClientProvider.databases);
+  return TripRemoteDatasourceImpl(ref.watch(apiClientProvider));
 });
 
 final tripRepositoryProvider = Provider<TripRepository>((ref) {
@@ -34,6 +35,8 @@ final getTripByIdUsecaseProvider = Provider((ref) => GetTripByIdUsecase(ref.watc
 final getAvailableTripsUsecaseProvider =
     Provider((ref) => GetAvailableTripsUsecase(ref.watch(tripRepositoryProvider)));
 final searchTripsUsecaseProvider = Provider((ref) => SearchTripsUsecase(ref.watch(tripRepositoryProvider)));
+final getUserTripsUsecaseProvider =
+    Provider((ref) => GetUserTripsUsecase(ref.watch(tripRepositoryProvider)));
 
 // --- État "Mes voyages" ---
 class MyTripsState {
@@ -54,19 +57,16 @@ class MyTripsState {
 
 class MyTripsNotifier extends StateNotifier<MyTripsState> {
   final CreateTripUsecase _createTrip;
-  final UpdateTripUsecase _updateTrip;
   final DeleteTripUsecase _deleteTrip;
   final UpdateTripStatusUsecase _updateTripStatus;
   final GetMyTripsUsecase _getMyTrips;
 
   MyTripsNotifier({
     required CreateTripUsecase createTrip,
-    required UpdateTripUsecase updateTrip,
     required DeleteTripUsecase deleteTrip,
     required UpdateTripStatusUsecase updateTripStatus,
     required GetMyTripsUsecase getMyTrips,
   })  : _createTrip = createTrip,
-        _updateTrip = updateTrip,
         _deleteTrip = deleteTrip,
         _updateTripStatus = updateTripStatus,
         _getMyTrips = getMyTrips,
@@ -155,28 +155,7 @@ class MyTripsNotifier extends StateNotifier<MyTripsState> {
         state = state.copyWith(
           trips: [
             for (final t in state.trips)
-              if (t.id == tripId)
-                TripEntity(
-                  id: t.id,
-                  ownerId: t.ownerId,
-                  departureCountry: t.departureCountry,
-                  departureCity: t.departureCity,
-                  arrivalCountry: t.arrivalCountry,
-                  arrivalCity: t.arrivalCity,
-                  departureDate: t.departureDate,
-                  departureTime: t.departureTime,
-                  availableWeight: t.availableWeight,
-                  pricePerKg: t.pricePerKg,
-                  currency: t.currency, // ✅ AJOUTÉ
-                  description: t.description,
-                  requestDeadline: t.requestDeadline,
-                  dropZone: t.dropZone,
-                  acceptedPackageTypes: t.acceptedPackageTypes,
-                  status: status,
-                  createdAt: t.createdAt,
-                )
-              else
-                t,
+              if (t.id == tripId) t.copyWith(status: status) else t,
           ],
         );
         return true;
@@ -188,7 +167,6 @@ class MyTripsNotifier extends StateNotifier<MyTripsState> {
 final myTripsNotifierProvider = StateNotifierProvider<MyTripsNotifier, MyTripsState>((ref) {
   return MyTripsNotifier(
     createTrip: ref.watch(createTripUsecaseProvider),
-    updateTrip: ref.watch(updateTripUsecaseProvider),
     deleteTrip: ref.watch(deleteTripUsecaseProvider),
     updateTripStatus: ref.watch(updateTripStatusUsecaseProvider),
     getMyTrips: ref.watch(getMyTripsUsecaseProvider),
@@ -311,9 +289,9 @@ final searchTripsNotifierProvider = StateNotifierProvider<SearchTripsNotifier, S
   return SearchTripsNotifier(ref.watch(searchTripsUsecaseProvider));
 });
 
-/// Voyages d'un utilisateur spécifique (pour le profil public)
+/// Voyages publics d'un autre membre (affichés sur son profil public).
 final userTripsProvider = FutureProvider.family<List<TripEntity>, String>((ref, userId) async {
-  final usecase = ref.watch(getMyTripsUsecaseProvider);
+  final usecase = ref.watch(getUserTripsUsecaseProvider);
   final result = await usecase(userId);
   return result.fold(
     (failure) => throw Exception(failure.message),

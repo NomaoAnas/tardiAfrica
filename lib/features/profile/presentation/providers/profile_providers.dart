@@ -1,6 +1,6 @@
 // lib/features/profile/presentation/providers/profile_providers.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/network/appwrite_client.dart';
+import '../../../../core/network/network_providers.dart';
 import '../../data/datasources/profile_remote_datasource.dart';
 import '../../data/repositories/profile_repository_impl.dart';
 import '../../domain/entities/user_profile_entity.dart';
@@ -13,10 +13,7 @@ import '../../domain/usecases/upload_avatar_usecase.dart';
 
 // --- Infrastructure ---
 final profileRemoteDatasourceProvider = Provider<ProfileRemoteDatasource>((ref) {
-  return ProfileRemoteDatasourceImpl(
-    AppwriteClientProvider.databases,
-    AppwriteClientProvider.storage,
-  );
+  return ProfileRemoteDatasourceImpl(ref.watch(apiClientProvider));
 });
 
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
@@ -120,24 +117,12 @@ class MyProfileNotifier extends StateNotifier<MyProfileState> {
         return false;
       },
       (avatarUrl) {
-        if (state.profile != null) {
-          final updated = UserProfileEntity(
-            userId: state.profile!.userId,
-            publicId: state.profile!.publicId,
-            fullName: state.profile!.fullName,
-            email: state.profile!.email,
-            phone: state.profile!.phone,
-            avatarUrl: avatarUrl,
-            country: state.profile!.country,
-            city: state.profile!.city,
-            ratingAvg: state.profile!.ratingAvg,
-            ratingCount: state.profile!.ratingCount,
-            isVerified: state.profile!.isVerified,
-          );
-          state = state.copyWith(isLoading: false, profile: updated);
-        } else {
-          state = state.copyWith(isLoading: false);
-        }
+        // copyWith conserve les champs non concernés (statut de vérification,
+        // note moyenne) : les reconstruire à la main les perdait.
+        state = state.copyWith(
+          isLoading: false,
+          profile: state.profile?.copyWith(avatarUrl: avatarUrl),
+        );
         return true;
       },
     );
@@ -153,7 +138,17 @@ final myProfileNotifierProvider = StateNotifierProvider<MyProfileNotifier, MyPro
   );
 });
 
-/// Provider pour consulter le profil PUBLIC d'un autre utilisateur (FutureProvider, pas de state global nécessaire)
+/// Profil d'un autre membre, par identifiant technique.
+/// C'est ce que les liens `/public-profile/:userId` fournissent.
+final profileByUserIdProvider = FutureProvider.family<UserProfileEntity, String>((ref, userId) async {
+  final result = await ref.watch(getProfileUsecaseProvider)(userId);
+  return result.fold(
+    (failure) => throw Exception(failure.message),
+    (profile) => profile,
+  );
+});
+
+/// Recherche d'un membre par son identifiant public (.prenom).
 final publicProfileProvider =
     FutureProvider.family<UserProfileEntity, String>((ref, publicId) async {
   final usecase = ref.watch(getProfileByPublicIdUsecaseProvider);

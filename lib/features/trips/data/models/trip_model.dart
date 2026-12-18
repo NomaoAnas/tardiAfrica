@@ -14,7 +14,7 @@ class TripModel extends TripEntity {
     required super.departureTime,
     required super.availableWeight,
     required super.pricePerKg,
-    required super.currency, // ✅ AJOUTÉ
+    required super.currency,
     super.description,
     super.requestDeadline,
     super.dropZone,
@@ -23,33 +23,35 @@ class TripModel extends TripEntity {
     required super.createdAt,
   });
 
-  factory TripModel.fromMap(String id, Map<String, dynamic> map) {
+  /// L'API Node renvoie l'identifiant dans le corps du document (`id`), là où
+  /// Appwrite le fournissait à part (`$id`).
+  factory TripModel.fromJson(Map<String, dynamic> json) {
     return TripModel(
-      id: id,
-      ownerId: map['ownerId'] as String,
-      departureCountry: map['departureCountry'] as String,
-      departureCity: map['departureCity'] as String,
-      arrivalCountry: map['arrivalCountry'] as String,
-      arrivalCity: map['arrivalCity'] as String,
-      departureDate: DateTime.parse(map['departureDate'] as String),
-      departureTime: map['departureTime'] as String,
-      availableWeight: (map['availableWeight'] as num).toDouble(),
-      pricePerKg: (map['pricePerKg'] as num).toDouble(),
-      currency: map['currency'] as String? ?? 'FCFA', // ✅ AJOUTÉ avec valeur par défaut
-      description: map['description'] as String?,
-      requestDeadline: map['requestDeadline'] != null
-          ? DateTime.parse(map['requestDeadline'] as String)
+      id: json['id'] as String,
+      ownerId: json['ownerId'] as String,
+      departureCountry: json['departureCountry'] as String,
+      departureCity: json['departureCity'] as String,
+      arrivalCountry: json['arrivalCountry'] as String,
+      arrivalCity: json['arrivalCity'] as String,
+      departureDate: DateTime.parse(json['departureDate'] as String),
+      departureTime: json['departureTime'] as String,
+      availableWeight: (json['availableWeight'] as num).toDouble(),
+      pricePerKg: (json['pricePerKg'] as num).toDouble(),
+      currency: json['currency'] as String? ?? 'FCFA',
+      description: json['description'] as String?,
+      requestDeadline: json['requestDeadline'] != null
+          ? DateTime.parse(json['requestDeadline'] as String)
           : null,
-      dropZone: map['dropZone'] as String?,
-      acceptedPackageTypes: (map['acceptedPackageTypes'] as List?)?.map((e) => e.toString()).toList() ?? [],
-      status: TripStatusX.fromString(map['status'] as String? ?? 'active'),
-      createdAt: DateTime.parse(map['createdAt'] as String),
+      dropZone: json['dropZone'] as String?,
+      acceptedPackageTypes:
+          (json['acceptedPackageTypes'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      status: TripStatusX.fromString(json['status'] as String? ?? 'active'),
+      createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }
 
   Map<String, dynamic> toCreateMap() {
     return {
-      'ownerId': ownerId,
       'departureCountry': departureCountry,
       'departureCity': departureCity,
       'arrivalCountry': arrivalCountry,
@@ -58,17 +60,16 @@ class TripModel extends TripEntity {
       'departureTime': departureTime,
       'availableWeight': availableWeight,
       'pricePerKg': pricePerKg,
-      'currency': currency, // ✅ AJOUTÉ
+      'currency': currency,
       'description': description,
       'requestDeadline': requestDeadline?.toIso8601String(),
       'dropZone': dropZone,
       'acceptedPackageTypes': acceptedPackageTypes,
-      'status': status.value,
-      'createdAt': createdAt.toIso8601String(),
     };
   }
 
-  /// Convertit en Map pour la mise à jour (ne modifie que les champs non null)
+  /// Champs modifiables d'un voyage existant. Les valeurs nulles sont omises
+  /// pour ne pas écraser des données côté serveur.
   Map<String, dynamic> toUpdateMap() {
     final map = <String, dynamic>{
       'departureCountry': departureCountry,
@@ -79,7 +80,7 @@ class TripModel extends TripEntity {
       'departureTime': departureTime,
       'availableWeight': availableWeight,
       'pricePerKg': pricePerKg,
-      'currency': currency, // ✅ AJOUTÉ
+      'currency': currency,
       'status': status.value,
     };
 

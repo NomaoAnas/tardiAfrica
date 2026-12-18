@@ -1,294 +1,233 @@
+// lib/features/settings/presentation/screens/settings_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import '../../../../core/network/api_config.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_feedback.dart';
+import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../providers/theme_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
-    final colorScheme = Theme.of(context).colorScheme;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: colorScheme.surface,
-        title: Text(
-          'Déconnexion',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        content: Text(
-          'Voulez-vous vraiment vous déconnecter ?',
-          style: GoogleFonts.inter(
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            style: TextButton.styleFrom(
-              foregroundColor: colorScheme.onSurfaceVariant,
-            ),
-            child: Text(
-              'Annuler',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: colorScheme.error,
-            ),
-            child: Text(
-              'Se déconnecter',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w600,
-                color: colorScheme.error,
-              ),
-            ),
-          ),
-        ],
-      ),
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await AppFeedback.confirm(
+      context,
+      title: 'Se déconnecter ?',
+      message: 'Vous devrez saisir à nouveau votre email et votre mot de passe.',
+      confirmLabel: 'Se déconnecter',
+      isDestructive: true,
+      icon: Icons.logout_rounded,
     );
-    if (confirmed == true) {
-      await ref.read(authNotifierProvider.notifier).signOut();
-      if (context.mounted) context.go('/login');
-    }
+
+    if (!confirmed || !context.mounted) return;
+
+    await ref.read(authNotifierProvider.notifier).signOut();
+    if (context.mounted) context.go('/login');
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final isAuthenticated = ref.watch(authNotifierProvider).isAuthenticated;
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-        title: Text(
-          'Paramètres',
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        centerTitle: true,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_rounded,
-            color: colorScheme.onSurface,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Paramètres')),
       body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.huge,
+        ),
         children: [
-          // Section Apparence
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-            child: Text(
-              'Apparence',
-              style: textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurfaceVariant,
-                letterSpacing: 0.5,
-              ),
-            ),
+          const SectionHeader(
+            title: 'Apparence',
+            subtitle: 'Choisissez le thème de l\'application',
           ),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: colorScheme.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: colorScheme.outlineVariant,
-                width: 1,
-              ),
-            ),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpacing.sm),
             child: Column(
               children: [
-                _ThemeOptionTile(
-                  icon: Icons.devices_rounded,
-                  title: 'Système',
-                  value: ThemeMode.system,
-                  groupValue: themeMode,
-                  colorScheme: colorScheme,
-                  textTheme: textTheme,
-                  onChanged: (mode) => ref.read(themeModeProvider.notifier).setThemeMode(mode!),
+                for (final mode in ThemeMode.values)
+                  _ThemeOption(
+                    mode: mode,
+                    selected: themeMode == mode,
+                    onSelect: () => ref.read(themeModeProvider.notifier).setThemeMode(mode),
+                  ),
+              ],
+            ),
+          ),
+          if (isAuthenticated) ...[
+            const SectionHeader(title: 'Confidentialité et sécurité'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: Icon(Icons.shield_outlined, color: context.tokens.textSecondary),
+                    title: const Text('Sécurité du compte'),
+                    subtitle: const Text('Mot de passe, appareils connectés'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push('/security'),
+                  ),
+                  Divider(height: 1, indent: 56, color: context.tokens.border),
+                  ListTile(
+                    leading: Icon(Icons.block_rounded, color: context.tokens.textSecondary),
+                    title: const Text('Membres bloqués'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push('/blocked-users'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SectionHeader(title: 'À propos'),
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Column(
+              children: [
+                const _InfoRow(
+                  icon: Icons.info_outline_rounded,
+                  label: 'Version',
+                  value: '0.1.0',
                 ),
-                _ThemeOptionTile(
-                  icon: Icons.light_mode_rounded,
-                  title: 'Clair',
-                  value: ThemeMode.light,
-                  groupValue: themeMode,
-                  colorScheme: colorScheme,
-                  textTheme: textTheme,
-                  onChanged: (mode) => ref.read(themeModeProvider.notifier).setThemeMode(mode!),
-                ),
-                _ThemeOptionTile(
-                  icon: Icons.dark_mode_rounded,
-                  title: 'Sombre',
-                  value: ThemeMode.dark,
-                  groupValue: themeMode,
-                  colorScheme: colorScheme,
-                  textTheme: textTheme,
+                _InfoRow(
+                  icon: Icons.dns_outlined,
+                  label: 'Serveur',
+                  // Utile en développement pour vérifier d'un coup d'œil
+                  // sur quelle API l'application est branchée.
+                  value: Uri.parse(ApiConfig.baseUrl).host,
                   isLast: true,
-                  onChanged: (mode) => ref.read(themeModeProvider.notifier).setThemeMode(mode!),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 32),
-          // Section Compte
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Text(
-              'Compte',
-              style: textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurfaceVariant,
-                letterSpacing: 0.5,
-              ),
+          if (isAuthenticated) ...[
+            const SizedBox(height: AppSpacing.xxl),
+            AppButton.outline(
+              label: 'Se déconnecter',
+              icon: Icons.logout_rounded,
+              onPressed: () => _signOut(context, ref),
             ),
-          ),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: colorScheme.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: colorScheme.outlineVariant,
-                width: 1,
-              ),
-            ),
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: colorScheme.error.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      Icons.logout_rounded,
-                      color: colorScheme.error,
-                      size: 22,
-                    ),
-                  ),
-                  title: Text(
-                    'Se déconnecter',
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: colorScheme.error,
-                    ),
-                  ),
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  onTap: () => _confirmLogout(context, ref),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          // Version
-          Center(
-            child: Text(
-              'Version 1.0.0',
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
+          ],
         ],
       ),
     );
   }
 }
 
-class _ThemeOptionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final ThemeMode value;
-  final ThemeMode groupValue;
-  final ColorScheme colorScheme;
-  final TextTheme textTheme;
-  final ValueChanged<ThemeMode?> onChanged;
-  final bool isLast;
+class _ThemeOption extends StatelessWidget {
+  const _ThemeOption({required this.mode, required this.selected, required this.onSelect});
 
-  const _ThemeOptionTile({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.groupValue,
-    required this.colorScheme,
-    required this.textTheme,
-    required this.onChanged,
-    this.isLast = false,
-  });
+  final ThemeMode mode;
+  final bool selected;
+  final VoidCallback onSelect;
+
+  (IconData, String, String) get _describe => switch (mode) {
+        ThemeMode.system => (
+            Icons.brightness_auto_rounded,
+            'Automatique',
+            'Suit le réglage de votre appareil',
+          ),
+        ThemeMode.light => (Icons.light_mode_rounded, 'Clair', 'Fond clair en permanence'),
+        ThemeMode.dark => (Icons.dark_mode_rounded, 'Sombre', 'Fond sombre en permanence'),
+      };
 
   @override
   Widget build(BuildContext context) {
+    final (icon, title, subtitle) = _describe;
+    final scheme = context.colors;
+    final tokens = context.tokens;
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: AppRadius.mdAll,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onSelect,
+        child: AnimatedContainer(
+          duration: AppDuration.fast,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: selected ? scheme.primaryContainer : Colors.transparent,
+            borderRadius: AppRadius.mdAll,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: selected ? scheme.primary : tokens.textSecondary),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: context.texts.bodyLarge),
+                    Text(subtitle, style: context.texts.bodySmall),
+                  ],
+                ),
+              ),
+              if (selected)
+                Icon(Icons.check_circle_rounded, size: 20, color: scheme.primary)
+              else
+                Icon(Icons.circle_outlined, size: 20, color: tokens.borderStrong),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.isLast = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+
     return Column(
       children: [
-        ListTile(
-          leading: Icon(
-            icon,
-            color: groupValue == value
-                ? colorScheme.primary
-                : colorScheme.onSurfaceVariant,
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.lg,
           ),
-          title: Text(
-            title,
-            style: textTheme.bodyLarge?.copyWith(
-              fontWeight: groupValue == value ? FontWeight.w600 : FontWeight.normal,
-              color: groupValue == value
-                  ? colorScheme.primary
-                  : colorScheme.onSurface,
-            ),
-          ),
-          trailing: Radio<ThemeMode>(
-            value: value,
-            groupValue: groupValue,
-            onChanged: onChanged,
-            activeColor: colorScheme.primary,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onTap: () => onChanged(value),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(16),
-              topRight: const Radius.circular(16),
-              bottomLeft: isLast ? const Radius.circular(16) : Radius.zero,
-              bottomRight: isLast ? const Radius.circular(16) : Radius.zero,
-            ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: tokens.textSecondary),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(child: Text(label, style: context.texts.bodyLarge)),
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.texts.bodyMedium,
+                ),
+              ),
+            ],
           ),
         ),
         if (!isLast)
-          Divider(
-            height: 1,
-            color: colorScheme.outlineVariant,
-            indent: 16,
-            endIndent: 16,
+          Padding(
+            padding: const EdgeInsets.only(left: 56),
+            child: Divider(height: 1, color: tokens.border),
           ),
       ],
     );

@@ -1,9 +1,15 @@
+// lib/features/trips/presentation/screens/search_trips_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_skeleton.dart';
 import '../../../../core/widgets/location_selector.dart';
+import '../../../../core/widgets/state_views.dart';
 import '../providers/trip_providers.dart';
 import '../widgets/trip_card.dart';
 
@@ -19,370 +25,422 @@ class _SearchTripsScreenState extends ConsumerState<SearchTripsScreen> {
   String? _departureCity;
   String? _arrivalCountry;
   String? _arrivalCity;
-  DateTime? _selectedDate;
+  DateTime? _date;
 
-  final _scrollController = ScrollController();
+  bool _filtersOpen = true;
 
   @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    // On repart des filtres déjà appliqués : revenir sur l'onglet Recherche
+    // ne doit pas effacer ce que l'utilisateur avait saisi.
+    final filters = ref.read(searchTripsNotifierProvider).filters;
+    _departureCountry = filters.departureCountry;
+    _departureCity = filters.departureCity;
+    _arrivalCountry = filters.arrivalCountry;
+    _arrivalCity = filters.arrivalCity;
+    _date = filters.date;
   }
+
+  bool get _hasAnyFilter =>
+      _departureCountry != null ||
+      _departureCity != null ||
+      _arrivalCountry != null ||
+      _arrivalCity != null ||
+      _date != null;
 
   Future<void> _pickDate() async {
+    final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme,
-          ),
-          child: child!,
-        );
-      },
+      initialDate: _date ?? now,
+      firstDate: now.subtract(const Duration(days: 1)),
+      lastDate: now.add(const Duration(days: 365)),
+      helpText: 'Date de départ',
     );
-    if (picked != null) setState(() => _selectedDate = picked);
+    if (picked != null) setState(() => _date = picked);
   }
 
-  void _handleSearch() {
-    // Fermer le clavier avant la recherche
-    FocusScope.of(context).unfocus();
-    
-    final notifier = ref.read(searchTripsNotifierProvider.notifier);
-    notifier.updateFilters(SearchFilters(
-      departureCountry: _departureCountry,
-      departureCity: _departureCity,
-      arrivalCountry: _arrivalCountry,
-      arrivalCity: _arrivalCity,
-      date: _selectedDate,
-    ));
-    notifier.search();
-  }
-
-  void _clearFilters() {
+  void _resetFilters() {
     setState(() {
       _departureCountry = null;
       _departureCity = null;
       _arrivalCountry = null;
       _arrivalCity = null;
-      _selectedDate = null;
+      _date = null;
     });
+    ref.read(searchTripsNotifierProvider.notifier).updateFilters(const SearchFilters());
+  }
+
+  /// Échange départ et arrivée — le cas le plus fréquent après une première
+  /// recherche (aller puis retour).
+  void _swapRoute() {
+    setState(() {
+      final country = _departureCountry;
+      final city = _departureCity;
+      _departureCountry = _arrivalCountry;
+      _departureCity = _arrivalCity;
+      _arrivalCountry = country;
+      _arrivalCity = city;
+    });
+  }
+
+  void _runSearch() {
+    FocusScope.of(context).unfocus();
+    ref.read(searchTripsNotifierProvider.notifier).updateFilters(
+          SearchFilters(
+            departureCountry: _departureCountry,
+            departureCity: _departureCity,
+            arrivalCountry: _arrivalCountry,
+            arrivalCity: _arrivalCity,
+            date: _date,
+          ),
+        );
+    ref.read(searchTripsNotifierProvider.notifier).search();
+    setState(() => _filtersOpen = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(searchTripsNotifierProvider);
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-        title: Text(
-          'Rechercher un voyage',
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        centerTitle: true,
+        title: const Text('Rechercher un voyage'),
         actions: [
-          if (_departureCountry != null ||
-              _arrivalCountry != null ||
-              _selectedDate != null)
-            TextButton(
-              onPressed: _clearFilters,
-              style: TextButton.styleFrom(
-                foregroundColor: colorScheme.primary,
-              ),
-              child: Text(
-                'Effacer',
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: colorScheme.primary,
-                ),
-              ),
-            ),
+          if (_hasAnyFilter) TextButton(onPressed: _resetFilters, child: const Text('Effacer')),
+          const SizedBox(width: AppSpacing.sm),
         ],
       ),
-      body: Column(
-        children: [
-          // Zone de recherche - avec scroll intégré
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      // Un CustomScrollView plutôt qu'une Column : déplié, le panneau de
+      // filtres est plus haut que l'écran sur un petit téléphone. Filtres et
+      // résultats défilent donc ensemble.
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: _FilterPanel(
+              isOpen: _filtersOpen,
+              onToggle: () => setState(() => _filtersOpen = !_filtersOpen),
+              summary: _summary(),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Filtres
-                  CountrySelector(
-                    value: _departureCountry,
-                    labelText: 'Pays de départ',
-                    onChanged: (value) => setState(() {
-                      _departureCountry = value;
-                      _departureCity = null;
-                    }),
-                  ),
-                  const SizedBox(height: 10),
-                  CitySelector(
-                    selectedCountry: _departureCountry,
-                    value: _departureCity,
-                    labelText: 'Ville de départ',
-                    onChanged: (value) => setState(() => _departureCity = value),
-                  ),
-                  const SizedBox(height: 10),
-                  CountrySelector(
-                    value: _arrivalCountry,
-                    labelText: "Pays d'arrivée",
-                    onChanged: (value) => setState(() {
-                      _arrivalCountry = value;
-                      _arrivalCity = null;
-                    }),
-                  ),
-                  const SizedBox(height: 10),
-                  CitySelector(
-                    selectedCountry: _arrivalCountry,
-                    value: _arrivalCity,
-                    labelText: "Ville d'arrivée",
-                    onChanged: (value) => setState(() => _arrivalCity = value),
-                  ),
-                  const SizedBox(height: 10),
-                  // Sélecteur de date
-                  GestureDetector(
-                    onTap: _pickDate,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest.withOpacity(0.3),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant,
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.calendar_today_outlined,
-                            size: 20,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              _selectedDate == null
-                                  ? 'Date (optionnel)'
-                                  : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
-                              style: TextStyle(
-                                color: _selectedDate != null
-                                    ? colorScheme.primary
-                                    : colorScheme.onSurfaceVariant,
-                                fontWeight: _selectedDate != null
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
-                              ),
-                            ),
-                          ),
-                          if (_selectedDate != null)
-                            IconButton(
-                              icon: Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                              onPressed: () => setState(() => _selectedDate = null),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: AppButton(
-                          label: 'Rechercher',
-                          isLoading: state.isLoading,
-                          onPressed: _handleSearch,
+                        child: CountrySelector(
+                          labelText: 'Pays de départ',
+                          value: _departureCountry,
+                          onChanged: (value) => setState(() {
+                            _departureCountry = value;
+                            _departureCity = null;
+                          }),
                         ),
                       ),
-                      if (_departureCountry != null ||
-                          _arrivalCountry != null ||
-                          _selectedDate != null)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: colorScheme.surfaceContainerHighest.withOpacity(0.3),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: colorScheme.outlineVariant,
-                                width: 1,
-                              ),
-                            ),
-                            child: IconButton(
-                              icon: Icon(
-                                Icons.close_rounded,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                              onPressed: _clearFilters,
-                              tooltip: 'Effacer les filtres',
-                            ),
-                          ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: CitySelector(
+                          labelText: 'Ville de départ',
+                          selectedCountry: _departureCountry,
+                          value: _departureCity,
+                          onChanged: (value) => setState(() => _departureCity = value),
                         ),
+                      ),
                     ],
                   ),
-                  
-                  const SizedBox(height: 20),
-                  
-                  // Résultats - intégrés dans le même scroll
-                  if (state.hasSearched) ...[
-                    Divider(
-                      color: colorScheme.outlineVariant,
-                      thickness: 1,
+                  const SizedBox(height: AppSpacing.sm),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _swapRoute,
+                      icon: const Icon(Icons.swap_vert_rounded, size: 18),
+                      label: const Text('Inverser'),
                     ),
-                    const SizedBox(height: 16),
-                    
-                    if (state.isLoading)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 40),
-                          child: SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 3,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      )
-                    else if (state.results.isEmpty)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 40),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.travel_explore_rounded,
-                                size: 64,
-                                color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Aucun voyage trouvé',
-                                style: textTheme.titleMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Essayez de modifier vos critères',
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              OutlinedButton.icon(
-                                onPressed: _clearFilters,
-                                icon: Icon(
-                                  Icons.refresh_rounded,
-                                  color: colorScheme.primary,
-                                ),
-                                label: Text(
-                                  'Réinitialiser les filtres',
-                                  style: GoogleFonts.inter(
-                                    fontWeight: FontWeight.w500,
-                                    color: colorScheme.primary,
-                                  ),
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  side: BorderSide(
-                                    color: colorScheme.primary,
-                                    width: 1.5,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Text(
-                              '${state.results.length} voyage${state.results.length > 1 ? 's' : ''} trouvé${state.results.length > 1 ? 's' : ''}',
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                          ...state.results.map((trip) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: TripCard(
-                              trip: trip,
-                              onTap: () => context.push('/trip/${trip.id}'),
-                            ),
-                          )),
-                        ],
-                      ),
-                  ] else
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 60),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.search_rounded,
-                              size: 64,
-                              color: colorScheme.onSurfaceVariant.withOpacity(0.3),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Renseignez vos critères',
-                              style: textTheme.titleMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'pour lancer la recherche',
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: CountrySelector(
+                          labelText: "Pays d'arrivée",
+                          value: _arrivalCountry,
+                          onChanged: (value) => setState(() {
+                            _arrivalCountry = value;
+                            _arrivalCity = null;
+                          }),
                         ),
                       ),
-                    ),
-                  
-                  const SizedBox(height: 20),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: CitySelector(
+                          labelText: "Ville d'arrivée",
+                          selectedCountry: _arrivalCountry,
+                          value: _arrivalCity,
+                          onChanged: (value) => setState(() => _arrivalCity = value),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _DateField(
+                    date: _date,
+                    onPick: _pickDate,
+                    onClear: _date == null ? null : () => setState(() => _date = null),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  AppButton(
+                    label: 'Rechercher',
+                    icon: Icons.search_rounded,
+                    isLoading: state.isLoading,
+                    onPressed: _runSearch,
+                  ),
                 ],
               ),
             ),
           ),
+          ..._resultSlivers(state),
         ],
       ),
     );
+  }
+
+  /// Résultats sous forme de slivers, pour partager le défilement avec le
+  /// panneau de filtres.
+  List<Widget> _resultSlivers(SearchTripsState state) {
+    if (state.isLoading) {
+      return const [TripListSkeletonSliver(count: 3)];
+    }
+
+    if (state.errorMessage != null) {
+      return [
+        _fill(ErrorStateView(message: state.errorMessage!, onRetry: _runSearch)),
+      ];
+    }
+
+    if (!state.hasSearched) {
+      return const [
+        _FillRemaining(
+          child: EmptyStateView(
+            icon: Icons.explore_outlined,
+            title: 'Où part votre colis ?',
+            message: 'Renseignez un départ, une destination ou une date, '
+                'puis lancez la recherche.',
+          ),
+        ),
+      ];
+    }
+
+    if (state.results.isEmpty) {
+      return [
+        _fill(
+          EmptyStateView(
+            icon: Icons.search_off_rounded,
+            title: 'Aucun voyage ne correspond',
+            message: 'Essayez une autre date, ou élargissez à tout le pays '
+                'plutôt qu\'à une ville précise.',
+            actionLabel: 'Effacer les filtres',
+            onAction: _resetFilters,
+          ),
+        ),
+      ];
+    }
+
+    final count = state.results.length;
+    final plural = count > 1 ? 's' : '';
+
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
+        sliver: SliverToBoxAdapter(
+          child: Text('$count voyage$plural trouvé$plural', style: context.texts.labelMedium),
+        ),
+      ),
+      SliverPadding(
+        padding: AppSpacing.list,
+        sliver: SliverList.separated(
+          itemCount: count,
+          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+          itemBuilder: (context, index) {
+            final trip = state.results[index];
+            return TripCard(trip: trip, onTap: () => context.push('/trip/${trip.id}'));
+          },
+        ),
+      ),
+    ];
+  }
+
+  Widget _fill(Widget child) => _FillRemaining(child: child);
+
+  String _summary() {
+    final from = _departureCity ?? _departureCountry;
+    final to = _arrivalCity ?? _arrivalCountry;
+
+    final parts = <String>[
+      if (from != null || to != null) '${from ?? 'Partout'} → ${to ?? 'Partout'}',
+      if (_date != null) DateFormat('d MMM', 'fr_FR').format(_date!),
+    ];
+
+    return parts.isEmpty ? 'Tous les voyages' : parts.join(' · ');
+  }
+}
+
+/// Panneau de filtres repliable.
+///
+/// Une fois la recherche lancée, il se replie automatiquement pour laisser la
+/// place aux résultats, tout en gardant un résumé de ce qui est filtré.
+class _FilterPanel extends StatelessWidget {
+  const _FilterPanel({
+    required this.isOpen,
+    required this.onToggle,
+    required this.summary,
+    required this.child,
+  });
+
+  final bool isOpen;
+  final VoidCallback onToggle;
+  final String summary;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surfaceRaised,
+        border: Border(bottom: BorderSide(color: tokens.border)),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: onToggle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.tune_rounded, size: 18, color: context.colors.primary),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.texts.titleSmall,
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: isOpen ? 0.5 : 0,
+                    duration: AppDuration.fast,
+                    child: Icon(Icons.expand_more_rounded, color: tokens.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: AppDuration.medium,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: isOpen
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.xl,
+                    ),
+                    child: child,
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DateField extends StatelessWidget {
+  const _DateField({required this.date, required this.onPick, this.onClear});
+
+  final DateTime? date;
+  final VoidCallback onPick;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm, left: AppSpacing.xs),
+          child: Text(
+            'Date de départ',
+            style: context.texts.labelMedium?.copyWith(color: tokens.textSecondary),
+          ),
+        ),
+        Material(
+          color: tokens.surfaceMuted,
+          borderRadius: AppRadius.mdAll,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPick,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: AppRadius.mdAll,
+                border: Border.all(color: tokens.border),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.lg,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.event_rounded, size: 20, color: tokens.textSecondary),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        date == null
+                            ? "N'importe quelle date"
+                            : DateFormat('EEEE d MMMM yyyy', 'fr_FR').format(date!),
+                        style: date == null
+                            ? context.texts.bodyMedium?.copyWith(color: tokens.textTertiary)
+                            : context.texts.bodyLarge,
+                      ),
+                    ),
+                    if (onClear != null)
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: onClear,
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Retirer la date',
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Occupe l'espace restant sous les filtres, sans jamais tronquer son contenu :
+/// `hasScrollBody: false` laisse l'enfant grandir au-delà si nécessaire.
+class _FillRemaining extends StatelessWidget {
+  const _FillRemaining({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverFillRemaining(hasScrollBody: false, child: child);
   }
 }

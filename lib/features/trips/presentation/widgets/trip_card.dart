@@ -1,231 +1,300 @@
+// lib/features/trips/presentation/widgets/trip_card.dart
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/constants/app_enums.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/widgets/status_pill.dart';
 import '../../domain/entities/trip_entity.dart';
 
+/// Carte d'un voyage.
+///
+/// L'itinéraire est la donnée dominante : il occupe le haut de la carte sur
+/// une seule ligne visuelle, le reste (date, poids, prix) vient en appui.
 class TripCard extends StatelessWidget {
+  const TripCard({
+    super.key,
+    required this.trip,
+    this.onTap,
+    this.trailing,
+    this.showStatus = true,
+  });
+
   final TripEntity trip;
   final VoidCallback? onTap;
-
-  const TripCard({super.key, required this.trip, this.onTap});
-
-  static const _months = [
-    '', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
-    'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
-  ];
+  final Widget? trailing;
+  final bool showStatus;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final daysLeft = trip.departureDate.difference(DateTime.now()).inDays;
+    final tokens = context.tokens;
+    final dateFormat = DateFormat('d MMM yyyy', 'fr_FR');
 
-    // Formater la devise
-    final currencySymbol = _getCurrencySymbol(trip.currency);
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          color: colorScheme.surface,
-          border: Border.all(
-            color: colorScheme.outlineVariant,
-            width: 1,
+    return Material(
+      color: tokens.surfaceRaised,
+      borderRadius: AppRadius.lgAll,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.lgAll,
+            border: Border.all(color: tokens.border),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.shadow.withOpacity(0.05),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Ligne trajet avec icône avion
-            Row(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    trip.departureCity,
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface,
+                _Route(
+                  fromCity: trip.departureCity,
+                  fromCountry: trip.departureCountry,
+                  toCity: trip.arrivalCity,
+                  toCountry: trip.arrivalCountry,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _Metric(
+                        icon: Icons.event_rounded,
+                        label: dateFormat.format(trip.departureDate),
+                        caption: trip.departureTime,
+                      ),
                     ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Icon(
-                    Icons.flight_takeoff_rounded,
-                    size: 18,
-                    color: colorScheme.primary,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    trip.arrivalCity,
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface,
+                    _VerticalRule(color: tokens.border),
+                    Expanded(
+                      child: _Metric(
+                        icon: Icons.scale_rounded,
+                        label: '${_formatNumber(trip.availableWeight)} kg',
+                        caption: 'disponibles',
+                      ),
                     ),
-                    textAlign: TextAlign.end,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    _VerticalRule(color: tokens.border),
+                    Expanded(
+                      child: _Metric(
+                        icon: Icons.sell_rounded,
+                        label: '${_formatNumber(trip.pricePerKg)} ${trip.currency}',
+                        caption: 'par kg',
+                        emphasize: true,
+                      ),
+                    ),
+                  ],
                 ),
+                if (showStatus || trailing != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      if (showStatus) StatusPill.trip(context, trip.status, compact: true),
+                      if (_departureHint != null) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: Text(
+                            _departureHint!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.texts.labelSmall?.copyWith(
+                              color: _isUrgent ? context.tokens.warning : context.tokens.textTertiary,
+                            ),
+                          ),
+                        ),
+                      ] else if (trip.acceptedPackageTypes.isNotEmpty) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: Text(
+                            trip.acceptedPackageTypes.join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.texts.bodySmall,
+                          ),
+                        ),
+                      ],
+                      const Spacer(),
+                      if (trailing != null) trailing!,
+                    ],
+                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    trip.departureCountry,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 34),
-                Expanded(
-                  child: Text(
-                    trip.arrivalCountry,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.end,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Container(
-              height: 1,
-              color: colorScheme.outlineVariant,
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                _Pill(
-                  icon: Icons.calendar_today_rounded,
-                  label:
-                      '${trip.departureDate.day} ${_months[trip.departureDate.month]}',
-                  colorScheme: colorScheme,
-                ),
-                const SizedBox(width: 8),
-                _Pill(
-                  icon: Icons.scale_outlined,
-                  label: '${trip.availableWeight.toStringAsFixed(0)} kg',
-                  colorScheme: colorScheme,
-                ),
-                const Spacer(),
-                // Prix avec devise
-                Text(
-                  '${trip.pricePerKg.toStringAsFixed(0)} $currencySymbol',
-                  style: textTheme.titleMedium?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            if (daysLeft >= 0 && daysLeft <= 7) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: daysLeft == 0
-                      ? colorScheme.error.withOpacity(0.12)
-                      : colorScheme.primary.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  daysLeft == 0 ? "🚀 Départ aujourd'hui" : "⏳ Départ dans $daysLeft j",
-                  style: TextStyle(
-                    color: daysLeft == 0
-                        ? colorScheme.error
-                        : colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
   }
 
-  /// Retourne le symbole de la devise en fonction du code
-  String _getCurrencySymbol(String currency) {
-    switch (currency.toLowerCase()) {
-      case 'fcfa':
-      case 'xof':
-      case 'xaf':
-        return 'FCFA';
-      case 'euro':
-      case 'eur':
-        return '€';
-      case 'dollar':
-      case 'usd':
-        return '\$';
-      case 'cfa':
-        return 'CFA';
-      default:
-        return currency.toUpperCase();
-    }
+  /// Nombre de jours restants avant le départ, sur la seule date (l'heure
+  /// fausserait le compte : un départ ce soir doit se lire « aujourd'hui »).
+  int get _daysUntilDeparture {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final departure = DateTime(
+      trip.departureDate.year,
+      trip.departureDate.month,
+      trip.departureDate.day,
+    );
+    return departure.difference(today).inDays;
+  }
+
+  /// Départ imminent : l'expéditeur doit se décider vite.
+  bool get _isUrgent => _daysUntilDeparture >= 0 && _daysUntilDeparture <= 3;
+
+  /// Repère temporel affiché à côté du statut. Absent pour un voyage clos ou
+  /// trop lointain, où il n'apporterait rien.
+  String? get _departureHint {
+    if (trip.status != TripStatus.active) return null;
+
+    final days = _daysUntilDeparture;
+    if (days < 0 || days > 30) return null;
+
+    return switch (days) {
+      0 => "Départ aujourd'hui",
+      1 => 'Départ demain',
+      _ => 'Départ dans $days jours',
+    };
+  }
+
+  /// 12.0 -> « 12 », 12.5 -> « 12,5 » : on n'affiche la décimale que si elle
+  /// porte de l'information.
+  static String _formatNumber(double value) {
+    final rounded = (value * 10).round() / 10;
+    if (rounded == rounded.roundToDouble()) return rounded.toInt().toString();
+    return rounded.toString().replaceAll('.', ',');
   }
 }
 
-class _Pill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final ColorScheme colorScheme;
-
-  const _Pill({
-    required this.icon,
-    required this.label,
-    required this.colorScheme,
+/// Itinéraire départ -> arrivée, avec la ligne de trajet entre les deux.
+class _Route extends StatelessWidget {
+  const _Route({
+    required this.fromCity,
+    required this.fromCountry,
+    required this.toCity,
+    required this.toCountry,
   });
+
+  final String fromCity;
+  final String fromCountry;
+  final String toCity;
+  final String toCountry;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+    final tokens = context.tokens;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: _Endpoint(city: fromCity, country: fromCountry, alignment: CrossAxisAlignment.start),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Column(
+            children: [
+              Icon(Icons.flight_takeoff_rounded, size: 18, color: context.colors.primary),
+              const SizedBox(height: AppSpacing.xs),
+              SizedBox(
+                width: 46,
+                child: Divider(color: tokens.borderStrong, thickness: 1, height: 1),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _Endpoint(city: toCity, country: toCountry, alignment: CrossAxisAlignment.end),
+        ),
+      ],
+    );
+  }
+}
+
+class _Endpoint extends StatelessWidget {
+  const _Endpoint({required this.city, required this.country, required this.alignment});
+
+  final String city;
+  final String country;
+  final CrossAxisAlignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEnd = alignment == CrossAxisAlignment.end;
+
+    return Column(
+      crossAxisAlignment: alignment,
+      children: [
+        Text(
+          city,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: isEnd ? TextAlign.end : TextAlign.start,
+          style: context.texts.titleMedium,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          country,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: isEnd ? TextAlign.end : TextAlign.start,
+          style: context.texts.bodySmall,
+        ),
+      ],
+    );
+  }
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({
+    required this.icon,
+    required this.label,
+    required this.caption,
+    this.emphasize = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String caption;
+  final bool emphasize;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = emphasize ? context.colors.primary : context.tokens.textSecondary;
+
+    return Column(
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.texts.titleSmall?.copyWith(
+            color: emphasize ? context.colors.primary : context.tokens.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 1),
+        Text(
+          caption,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.texts.labelSmall,
+        ),
+      ],
+    );
+  }
+}
+
+class _VerticalRule extends StatelessWidget {
+  const _VerticalRule({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: isDark
-            ? colorScheme.surfaceContainerHighest.withOpacity(0.3)
-            : colorScheme.surfaceContainerHighest.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 14,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
+      width: 1,
+      height: 42,
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      color: color,
     );
   }
 }

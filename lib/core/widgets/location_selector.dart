@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_dimens.dart';
+
 const _countries = [
   // Afrique de l'Ouest
   'Bénin', 'Burkina Faso', "Cabo Verde", "Côte d'Ivoire", 'Gambie', 'Ghana',
@@ -83,11 +86,79 @@ final _citiesByCountry = <String, List<String>>{
   'Chine': ['Pékin', 'Shanghai', 'Guangzhou', 'Shenzhen', 'Chengdu', 'Hangzhou', 'Wuhan', 'Yiwu'],
 };
 
-class CountrySelector extends StatelessWidget {
-  final String? value;
-  final ValueChanged<String?> onChanged;
-  final String labelText;
+/// Liste déroulante habillée comme un `AppTextField` : libellé au-dessus,
+/// même fond atténué, même rayon. Les deux types de champs se mélangent donc
+/// sans rupture dans un formulaire.
+class _LabeledDropdown extends StatelessWidget {
+  const _LabeledDropdown({
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    required this.hint,
+    this.validator,
+    this.enabled = true,
+  });
 
+  final String label;
+  final String? value;
+  final List<String> items;
+  final ValueChanged<String?>? onChanged;
+  final String hint;
+  final String? Function(String?)? validator;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm, left: AppSpacing.xs),
+          child: RichText(
+            text: TextSpan(
+              text: label,
+              style: context.texts.labelMedium?.copyWith(color: tokens.textSecondary),
+              // Pays et ville sont toujours obligatoires dans les formulaires
+              // qui utilisent ces sélecteurs.
+              children: [
+                TextSpan(text: ' *', style: TextStyle(color: context.colors.error)),
+              ],
+            ),
+          ),
+        ),
+        DropdownButtonFormField<String>(
+          initialValue: value,
+          isExpanded: true,
+          onChanged: enabled ? onChanged : null,
+          validator: validator,
+          icon: Icon(Icons.expand_more_rounded, color: tokens.textSecondary),
+          borderRadius: AppRadius.mdAll,
+          dropdownColor: tokens.surfaceRaised,
+          style: context.texts.bodyLarge,
+          hint: Text(
+            hint,
+            style: context.texts.bodyMedium?.copyWith(color: tokens.textTertiary),
+            overflow: TextOverflow.ellipsis,
+          ),
+          decoration: InputDecoration(
+            fillColor: enabled ? tokens.surfaceMuted : tokens.surfaceMuted.withValues(alpha: 0.5),
+          ),
+          items: items
+              .map((item) => DropdownMenuItem(
+                    value: item,
+                    child: Text(item, overflow: TextOverflow.ellipsis),
+                  ))
+              .toList(),
+        ),
+      ],
+    );
+  }
+}
+
+class CountrySelector extends StatelessWidget {
   const CountrySelector({
     super.key,
     required this.value,
@@ -95,31 +166,24 @@ class CountrySelector extends StatelessWidget {
     this.labelText = 'Pays',
   });
 
+  final String? value;
+  final ValueChanged<String?> onChanged;
+  final String labelText;
+
   @override
   Widget build(BuildContext context) {
-    return DropdownButtonFormField<String>(
+    return _LabeledDropdown(
+      label: labelText,
       value: value,
-      isExpanded: true,
+      items: _countries,
       onChanged: onChanged,
-      decoration: InputDecoration(
-        labelText: labelText,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      ),
-      items: _countries
-          .map((country) => DropdownMenuItem(value: country, child: Text(country)))
-          .toList(),
-      validator: (value) => value == null || value.isEmpty ? 'Sélectionnez un pays' : null,
+      hint: 'Sélectionnez un pays',
+      validator: (v) => v == null || v.isEmpty ? 'Sélectionnez un pays' : null,
     );
   }
 }
 
 class CitySelector extends StatelessWidget {
-  final String? selectedCountry;
-  final String? value;
-  final ValueChanged<String?> onChanged;
-  final String labelText;
-
   const CitySelector({
     super.key,
     required this.selectedCountry,
@@ -128,31 +192,31 @@ class CitySelector extends StatelessWidget {
     this.labelText = 'Ville',
   });
 
+  final String? selectedCountry;
+  final String? value;
+  final ValueChanged<String?> onChanged;
+  final String labelText;
+
   List<String> _cities(String? country) {
-    if (country == null) return [];
-    final cities = _citiesByCountry[country] ?? [];
-    return [...cities]..sort();
+    if (country == null) return const [];
+    return [...?_citiesByCountry[country]]..sort();
   }
 
   @override
   Widget build(BuildContext context) {
     final cities = _cities(selectedCountry);
+
+    // Si le pays change, la ville précédemment choisie peut ne plus exister
+    // dans la nouvelle liste : on retombe sur « aucune sélection ».
     final safeValue = (value != null && cities.contains(value)) ? value : null;
 
-    return DropdownButtonFormField<String>(
+    return _LabeledDropdown(
+      label: labelText,
       value: safeValue,
-      isExpanded: true,
-      onChanged: selectedCountry == null ? null : onChanged,
-      decoration: InputDecoration(
-        labelText: labelText,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        enabled: selectedCountry != null,
-      ),
-      hint: Text(selectedCountry == null ? "D'abord choisir un pays" : 'Sélectionnez une ville'),
-      items: cities
-          .map((city) => DropdownMenuItem(value: city, child: Text(city)))
-          .toList(),
+      items: cities,
+      enabled: selectedCountry != null,
+      onChanged: onChanged,
+      hint: selectedCountry == null ? "Choisissez d'abord un pays" : 'Sélectionnez une ville',
       validator: (v) => v == null || v.isEmpty ? 'Sélectionnez une ville' : null,
     );
   }

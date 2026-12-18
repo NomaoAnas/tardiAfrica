@@ -1,12 +1,16 @@
 // lib/features/auth/presentation/providers/auth_providers.dart
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/network/appwrite_client.dart';
+
+import '../../../../core/network/api_client.dart';
+import '../../../../core/network/network_providers.dart';
+import '../../../../core/network/socket_client.dart';
+import '../../../../core/network/token_storage.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/entities/sign_in_result.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../domain/usecases/account_security_usecases.dart';
 import '../../domain/usecases/get_current_user_usecase.dart';
 import '../../domain/usecases/resend_otp_usecase.dart';
 import '../../domain/usecases/sign_in_usecase.dart';
@@ -16,10 +20,7 @@ import '../../domain/usecases/verify_otp_usecase.dart';
 
 // --- Infrastructure ---
 final authRemoteDatasourceProvider = Provider<AuthRemoteDatasource>((ref) {
-  return AuthRemoteDatasourceImpl(
-    AppwriteClientProvider.account,
-    AppwriteClientProvider.databases,
-  );
+  return AuthRemoteDatasourceImpl(ref.watch(apiClientProvider));
 });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -34,16 +35,13 @@ final signInUsecaseProvider = Provider((ref) => SignInUsecase(ref.watch(authRepo
 final signOutUsecaseProvider = Provider((ref) => SignOutUsecase(ref.watch(authRepositoryProvider)));
 final getCurrentUserUsecaseProvider =
     Provider((ref) => GetCurrentUserUsecase(ref.watch(authRepositoryProvider)));
+final changePasswordUsecaseProvider =
+    Provider((ref) => ChangePasswordUsecase(ref.watch(authRepositoryProvider)));
+final signOutEverywhereUsecaseProvider =
+    Provider((ref) => SignOutEverywhereUsecase(ref.watch(authRepositoryProvider)));
 
 // --- État d'authentification global ---
 class AuthState {
-  final UserEntity? user;
-  final bool isLoading;
-  final bool isCheckingSession;
-  final String? errorMessage;
-  final String? pendingUserId;
-  final String? pendingEmail;
-
   const AuthState({
     this.user,
     this.isLoading = false,
@@ -52,6 +50,13 @@ class AuthState {
     this.pendingUserId,
     this.pendingEmail,
   });
+
+  final UserEntity? user;
+  final bool isLoading;
+  final bool isCheckingSession;
+  final String? errorMessage;
+  final String? pendingUserId;
+  final String? pendingEmail;
 
   bool get isAuthenticated => user != null;
 
@@ -64,9 +69,10 @@ class AuthState {
     String? pendingEmail,
     bool clearError = false,
     bool clearPending = false,
+    bool clearUser = false,
   }) {
     return AuthState(
-      user: user ?? this.user,
+      user: clearUser ? null : (user ?? this.user),
       isLoading: isLoading ?? this.isLoading,
       isCheckingSession: isCheckingSession ?? this.isCheckingSession,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -77,13 +83,6 @@ class AuthState {
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  final SignUpUsecase _signUp;
-  final VerifyOtpUsecase _verifyOtp;
-  final ResendOtpUsecase _resendOtp;
-  final SignInUsecase _signIn;
-  final SignOutUsecase _signOut;
-  final GetCurrentUserUsecase _getCurrentUser;
-
   AuthNotifier({
     required SignUpUsecase signUp,
     required VerifyOtpUsecase verifyOtp,
@@ -91,133 +90,134 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required SignInUsecase signIn,
     required SignOutUsecase signOut,
     required GetCurrentUserUsecase getCurrentUser,
+    required ChangePasswordUsecase changePassword,
+    required SignOutEverywhereUsecase signOutEverywhere,
   })  : _signUp = signUp,
         _verifyOtp = verifyOtp,
         _resendOtp = resendOtp,
         _signIn = signIn,
         _signOut = signOut,
         _getCurrentUser = getCurrentUser,
+        _changePassword = changePassword,
+        _signOutEverywhere = signOutEverywhere,
         super(const AuthState()) {
-    Future.microtask(() => _checkCurrentSession());
+    // Un 401 peut survenir depuis n'importe quel écran (token expiré côté
+    // serveur). Plutôt que de laisser chaque appel échouer en silence, on
+    // ramène l'application à l'état déconnecté : le routeur renvoie au login.
+    ApiClient.onUnauthorized = _handleSessionExpired;
+
+    Future.microtask(_checkCurrentSession);
+  }
+
+  final SignUpUsecase _signUp;
+  final VerifyOtpUsecase _verifyOtp;
+  final ResendOtpUsecase _resendOtp;
+  final SignInUsecase _signIn;
+  final SignOutUsecase _signOut;
+  final GetCurrentUserUsecase _getCurrentUser;
+  final ChangePasswordUsecase _changePassword;
+  final SignOutEverywhereUsecase _signOutEverywhere;
+
+  void _handleSessionExpired() {
+    if (!mounted || state.user == null) return;
+    SocketClient.instance.disconnect();
+    TokenStorage.clear();
+    state = const AuthState(isCheckingSession: false);
   }
 
   Future<void> _checkCurrentSession() async {
-    print('🔍 _checkCurrentSession: Début de la vérification');
     state = state.copyWith(isLoading: true, isCheckingSession: true, clearError: true);
+
     final result = await _getCurrentUser();
+    if (!mounted) return;
+
     result.fold(
-      (failure) {
-        print('🔍 _checkCurrentSession: Échec - ${failure.message}');
-        state = state.copyWith(
-          isLoading: false,
-          isCheckingSession: false,
-          user: null,
-        );
-      },
-      (user) {
-        // ✅ Correction avec ! car user n'est pas null dans le fold du succès
-        print('🔍 _checkCurrentSession: Succès - User: ${user?.id}');
-        state = state.copyWith(
-          isLoading: false,
-          isCheckingSession: false,
-          user: user,
-        );
-      },
+      (_) => state = const AuthState(isCheckingSession: false),
+      (user) => state = state.copyWith(
+        isLoading: false,
+        isCheckingSession: false,
+        user: user,
+        clearUser: user == null,
+      ),
     );
   }
 
-  /// Retourne le userId si succès (pour naviguer vers l'écran OTP), null sinon
+  /// Retourne l'identifiant du compte créé (pour l'écran OTP), null si échec.
   Future<String?> signUp({
     required String fullName,
     required String email,
     required String password,
   }) async {
-    print('📝 signUp: Début - email: $email');
     state = state.copyWith(isLoading: true, isCheckingSession: false, clearError: true);
+
     final result = await _signUp(fullName: fullName, email: email, password: password);
     return result.fold(
       (failure) {
-        print('❌ signUp: Échec - ${failure.message}');
         state = state.copyWith(isLoading: false, errorMessage: failure.message);
         return null;
       },
       (userId) {
-        print('✅ signUp: Succès - userId: $userId');
         state = state.copyWith(
           isLoading: false,
           pendingUserId: userId,
           pendingEmail: email,
         );
-        print('📝 signUp: État après succès - pendingUserId: ${state.pendingUserId}, pendingEmail: ${state.pendingEmail}');
         return userId;
       },
     );
   }
 
   Future<bool> verifyOtp({required String userId, required String secret}) async {
-    print('🔐 verifyOtp: Début - userId: $userId');
     state = state.copyWith(isLoading: true, isCheckingSession: false, clearError: true);
+
     final result = await _verifyOtp(userId: userId, secret: secret);
     return result.fold(
       (failure) {
-        print('❌ verifyOtp: Échec - ${failure.message}');
         state = state.copyWith(isLoading: false, errorMessage: failure.message);
         return false;
       },
       (user) {
-        // ✅ Correction avec ! car user n'est pas null dans le fold du succès
-        print('✅ verifyOtp: Succès - User: ${user.id}');
-        state = state.copyWith(
-          isLoading: false,
-          user: user,
-          clearPending: true,
-        );
+        state = state.copyWith(isLoading: false, user: user, clearPending: true);
         return true;
       },
     );
   }
 
   Future<String?> resendOtp({required String email}) async {
-    print('📧 resendOtp: Début - email: $email');
     state = state.copyWith(isLoading: true, clearError: true);
+
     final result = await _resendOtp(email: email);
     return result.fold(
       (failure) {
-        print('❌ resendOtp: Échec - ${failure.message}');
         state = state.copyWith(isLoading: false, errorMessage: failure.message);
         return null;
       },
       (userId) {
-        print('✅ resendOtp: Succès - userId: $userId');
-        state = state.copyWith(isLoading: false);
+        state = state.copyWith(isLoading: false, pendingUserId: userId);
         return userId;
       },
     );
   }
 
-  /// Retourne le SignInResult pour que l'UI décide où naviguer
-  /// (Home si authentifié, OTP si vérification requise), null si échec.
+  /// Retourne le résultat pour que l'UI décide de la navigation (accueil si
+  /// authentifié, écran OTP si le compte doit encore être vérifié).
   Future<SignInResult?> signIn({required String email, required String password}) async {
-    print('🔑 signIn: Début - email: $email');
     state = state.copyWith(isLoading: true, isCheckingSession: false, clearError: true);
+
     final result = await _signIn(email: email, password: password);
     return result.fold(
       (failure) {
-        print('❌ signIn: Échec - ${failure.message}');
         state = state.copyWith(isLoading: false, errorMessage: failure.message);
         return null;
       },
       (signInResult) {
         if (signInResult.requiresVerification) {
-          print('⏳ signIn: Vérification requise - userId: ${signInResult.pendingUserId}');
           state = state.copyWith(
             isLoading: false,
             pendingUserId: signInResult.pendingUserId,
             pendingEmail: signInResult.pendingEmail,
           );
         } else {
-          // ✅ Correction avec ?. car signInResult.user peut être null
-          print('✅ signIn: Succès - User: ${signInResult.user?.id}');
           state = state.copyWith(
             isLoading: false,
             user: signInResult.user,
@@ -230,12 +230,35 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> signOut() async {
-    print('🚪 signOut: Début');
     state = state.copyWith(isLoading: true, isCheckingSession: false, clearError: true);
     await _signOut();
-    state = const AuthState(isCheckingSession: true);
-    print('🚪 signOut: Terminé');
-    Future.microtask(() => _checkCurrentSession());
+    if (!mounted) return;
+    state = const AuthState(isCheckingSession: false);
+  }
+
+  /// Retourne le message d'erreur, ou null en cas de succès. La session
+  /// courante reste ouverte (le serveur a émis un nouveau token).
+  Future<String?> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final result = await _changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+    return result.fold((failure) => failure.message, (_) => null);
+  }
+
+  /// Déconnecte tous les appareils, celui-ci compris.
+  Future<String?> signOutEverywhere() async {
+    final result = await _signOutEverywhere();
+    return result.fold(
+      (failure) => failure.message,
+      (_) {
+        if (mounted) state = const AuthState(isCheckingSession: false);
+        return null;
+      },
+    );
   }
 }
 
@@ -247,5 +270,7 @@ final authNotifierProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref
     signIn: ref.watch(signInUsecaseProvider),
     signOut: ref.watch(signOutUsecaseProvider),
     getCurrentUser: ref.watch(getCurrentUserUsecaseProvider),
+    changePassword: ref.watch(changePasswordUsecaseProvider),
+    signOutEverywhere: ref.watch(signOutEverywhereUsecaseProvider),
   );
 });

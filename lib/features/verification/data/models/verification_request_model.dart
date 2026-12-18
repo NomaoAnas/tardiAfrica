@@ -14,16 +14,16 @@ class VerificationRequestModel extends VerificationRequestEntity {
     super.reviewNote,
   });
 
-  factory VerificationRequestModel.fromMap(String id, Map<String, dynamic> map) {
+  factory VerificationRequestModel.fromJson(Map<String, dynamic> json) {
     return VerificationRequestModel(
-      id: id,
-      userId: map['userId'] as String,
-      documentUrls: (map['documentUrls'] as List).map((e) => e.toString()).toList(),
-      documentType: _documentTypeFromString(map['documentType'] as String),
-      status: VerificationStatusX.fromString(map['status'] as String? ?? 'pending'),
-      submittedAt: DateTime.parse(map['submittedAt'] as String),
-      reviewedAt: map['reviewedAt'] != null ? DateTime.parse(map['reviewedAt'] as String) : null,
-      reviewNote: map['reviewNote'] as String?,
+      id: json['id'] as String,
+      userId: json['userId'] as String,
+      documentUrls: (json['documentUrls'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      documentType: _documentTypeFromString(json['documentType'] as String? ?? 'national_id'),
+      status: VerificationStatusX.fromString(json['status'] as String? ?? 'pending'),
+      submittedAt: DateTime.parse(json['submittedAt'] as String),
+      reviewedAt: json['reviewedAt'] != null ? DateTime.parse(json['reviewedAt'] as String) : null,
+      reviewNote: json['reviewNote'] as String?,
     );
   }
 

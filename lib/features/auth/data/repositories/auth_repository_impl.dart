@@ -1,5 +1,5 @@
 import 'package:fpdart/fpdart.dart';
-import '../../../../core/errors/exceptions.dart';
+
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/sign_in_result.dart';
 import '../../domain/entities/user_entity.dart';
@@ -11,83 +11,73 @@ class AuthRepositoryImpl implements AuthRepository {
 
   const AuthRepositoryImpl(this.remoteDatasource);
 
+  /// Toutes les méthodes partagent la même conversion exception -> Failure,
+  /// assurée par [Failure.from].
+  Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
+    try {
+      return Right(await run());
+    } catch (error) {
+      return Left(Failure.from(error));
+    }
+  }
+
   @override
   Future<Either<Failure, String>> signUp({
     required String fullName,
     required String email,
     required String password,
-  }) async {
-    try {
-      final userId = await remoteDatasource.signUp(fullName: fullName, email: email, password: password);
-      return Right(userId);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  }) {
+    return _guard(() => remoteDatasource.signUp(
+          fullName: fullName,
+          email: email,
+          password: password,
+        ));
   }
 
   @override
   Future<Either<Failure, UserEntity>> verifyOtp({
     required String userId,
     required String secret,
-  }) async {
-    try {
-      final user = await remoteDatasource.verifyOtp(userId: userId, secret: secret);
-      return Right(user);
-    } on AuthException catch (e) {
-      return Left(AuthFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  }) {
+    return _guard(() => remoteDatasource.verifyOtp(userId: userId, secret: secret));
   }
 
   @override
-  Future<Either<Failure, String>> resendOtp({required String email}) async {
-    try {
-      final userId = await remoteDatasource.resendOtp(email: email);
-      return Right(userId);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, String>> resendOtp({required String email}) {
+    return _guard(() => remoteDatasource.resendOtp(email: email));
   }
 
   @override
   Future<Either<Failure, SignInResult>> signIn({
     required String email,
     required String password,
-  }) async {
-    try {
-      final result = await remoteDatasource.signIn(email: email, password: password);
-      return Right(result);
-    } on AuthException catch (e) {
-      return Left(AuthFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  }) {
+    return _guard(() => remoteDatasource.signIn(email: email, password: password));
   }
 
   @override
-  Future<Either<Failure, void>> signOut() async {
-    try {
-      await remoteDatasource.signOut();
-      return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, void>> signOut() {
+    return _guard(() => remoteDatasource.signOut());
   }
 
   @override
-  Future<Either<Failure, UserEntity?>> getCurrentUser() async {
-    try {
-      final user = await remoteDatasource.getCurrentUser();
-      return Right(user);
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, UserEntity?>> getCurrentUser() {
+    return _guard(() => remoteDatasource.getCurrentUser());
+  }
+
+  @override
+  Future<Either<Failure, void>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) {
+    return _guard(() => remoteDatasource.changePassword(
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+        ));
+  }
+
+  @override
+  Future<Either<Failure, void>> signOutEverywhere() {
+    return _guard(remoteDatasource.signOutEverywhere);
   }
 }

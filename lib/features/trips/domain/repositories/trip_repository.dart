@@ -49,6 +49,9 @@ abstract class TripRepository {
 
   Future<Either<Failure, List<TripEntity>>> getMyTrips(String ownerId);
 
+  /// Voyages publics d'un autre membre (affichés sur son profil public)
+  Future<Either<Failure, List<TripEntity>>> getUserTrips(String userId);
+
   Future<Either<Failure, List<TripEntity>>> getAvailableTrips({int limit = 20});
 
   /// Recherche de voyages actifs avec filtres optionnels

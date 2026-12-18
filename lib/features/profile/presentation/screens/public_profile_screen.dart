@@ -2,374 +2,222 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import '../../../../core/constants/app_enums.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/widgets/app_avatar.dart';
+import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_skeleton.dart';
+import '../../../../core/widgets/state_views.dart';
+import '../../../../core/widgets/status_pill.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../reviews/presentation/widgets/reviews_section.dart';
+import '../../../safety/presentation/widgets/user_safety_menu.dart';
 import '../../../trips/presentation/providers/trip_providers.dart';
 import '../../../trips/presentation/widgets/trip_card.dart';
+import '../../domain/entities/user_profile_entity.dart';
 import '../providers/profile_providers.dart';
 
-class PublicProfileScreen extends ConsumerStatefulWidget {
-  final String userId;
+class PublicProfileScreen extends ConsumerWidget {
   const PublicProfileScreen({super.key, required this.userId});
 
-  @override
-  ConsumerState<PublicProfileScreen> createState() => _PublicProfileScreenState();
-}
+  final String userId;
 
-class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   @override
-  Widget build(BuildContext context) {
-    final profileAsync = ref.watch(publicProfileProvider(widget.userId));
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profileAsync = ref.watch(profileByUserIdProvider(userId));
+    final currentUserId = ref.watch(authNotifierProvider).user?.id;
+    final isSelf = currentUserId == userId;
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
-      body: profileAsync.when(
-        loading: () => Center(
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              color: colorScheme.primary,
+      appBar: AppBar(
+        title: const Text('Profil'),
+        actions: [
+          if (!isSelf && currentUserId != null)
+            UserSafetyMenu(
+              userId: userId,
+              userName: profileAsync.valueOrNull?.fullName ?? 'ce membre',
             ),
-          ),
+        ],
+      ),
+      body: profileAsync.when(
+        loading: () => const LoadingView(),
+        error: (error, _) => ErrorStateView(
+          message: 'Ce profil est introuvable.',
+          onRetry: () => ref.invalidate(profileByUserIdProvider(userId)),
         ),
-        error: (error, _) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.error_outline_rounded,
-                size: 48,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Profil non trouvé',
-                style: textTheme.titleMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => context.pop(),
-                style: TextButton.styleFrom(
-                  foregroundColor: colorScheme.primary,
-                ),
-                child: Text(
-                  'Retour',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.primary,
-                  ),
-                ),
-              ),
-            ],
+        data: (profile) => ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.huge,
           ),
-        ),
-        data: (profile) {
-          return CustomScrollView(
-            slivers: [
-              SliverAppBar(
-                pinned: true,
-                expandedHeight: 200,
-                backgroundColor: colorScheme.primary,
-                flexibleSpace: FlexibleSpaceBar(
-                  background: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [colorScheme.primary, colorScheme.primary.withOpacity(0.8)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                    ),
-                    padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 40,
-                              backgroundColor: colorScheme.onPrimary.withOpacity(0.2),
-                              backgroundImage:
-                                  profile.avatarUrl != null ? NetworkImage(profile.avatarUrl!) : null,
-                              child: profile.avatarUrl == null
-                                  ? Text(
-                                      profile.fullName.isNotEmpty ? profile.fullName[0].toUpperCase() : '?',
-                                      style: TextStyle(
-                                        color: colorScheme.onPrimary,
-                                        fontSize: 32,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          profile.fullName,
-                                          style: TextStyle(
-                                            color: colorScheme.onPrimary,
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      if (profile.isVerified)
-                                        Padding(
-                                          padding: const EdgeInsets.only(left: 8),
-                                          child: Icon(
-                                            Icons.verified_rounded,
-                                            color: Colors.green.shade300,
-                                            size: 22,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.star_rounded,
-                                        color: Colors.amber,
-                                        size: 16,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '${profile.ratingAvg.toStringAsFixed(1)} (${profile.ratingCount} avis)',
-                                        style: TextStyle(
-                                          color: colorScheme.onPrimary.withOpacity(0.8),
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.all(20),
-                sliver: SliverList.list(
-                  children: [
-                    // Info card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant,
-                          width: 1,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (profile.phone != null && profile.phone!.isNotEmpty) ...[
-                            Text(
-                              'Téléphone',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              profile.phone!,
-                              style: textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          if ((profile.country != null && profile.country!.isNotEmpty) ||
-                              (profile.city != null && profile.city!.isNotEmpty)) ...[
-                            Text(
-                              'Localisation',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${profile.city ?? ''} ${profile.country ?? ''}'.trim(),
-                              style: textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          Divider(
-                            color: colorScheme.outlineVariant,
-                            height: 1,
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Voyages',
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    Text(
-                                      profile.ratingCount.toString(),
-                                      style: textTheme.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        color: colorScheme.onSurface,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Note moyenne',
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${profile.ratingAvg.toStringAsFixed(1)}/5',
-                                      style: textTheme.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        color: colorScheme.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    Text(
-                      'Ses voyages',
-                      style: textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                ),
-              ),
-              // Trips list from this user
-              Consumer(
-                builder: (context, ref, _) {
-                  final tripsAsync = ref.watch(userTripsProvider(profile.userId));
-                  return tripsAsync.when(
-                    loading: () => const SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(
-                          child: SizedBox(
-                            width: 32,
-                            height: 32,
-                            child: CircularProgressIndicator(strokeWidth: 2.5),
-                          ),
-                        ),
-                      ),
-                    ),
-                    error: (error, _) => SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40),
-                        child: Center(
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.error_outline_rounded,
-                                color: colorScheme.onSurfaceVariant,
-                                size: 40,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Erreur lors du chargement',
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    data: (trips) {
-                      if (trips.isEmpty) {
-                        return SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 40),
-                            child: Center(
-                              child: Column(
-                                children: [
-                                  Icon(
-                                    Icons.travel_explore_rounded,
-                                    size: 48,
-                                    color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'Aucun voyage pour le moment',
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-
-                      return SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
-                        sliver: SliverList.separated(
-                          itemCount: trips.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final trip = trips[index];
-                            return TripCard(
-                              trip: trip,
-                              onTap: () => context.push('/trip/${trip.id}'),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  );
+          children: [
+            _Header(profile: profile),
+            if (!isSelf) ...[
+              const SizedBox(height: AppSpacing.lg),
+              AppButton(
+                label: 'Envoyer un message',
+                icon: Icons.forum_outlined,
+                onPressed: () {
+                  if (currentUserId == null) {
+                    context.push('/login?redirect=/public-profile/$userId');
+                    return;
+                  }
+                  context.push('/start-conversation/$userId');
                 },
               ),
             ],
-          );
-        },
+            if (profile.phone != null && !isSelf) ...[
+              const SizedBox(height: AppSpacing.md),
+              // Le serveur ne communique le numéro que pendant un colis en cours.
+              AppNoticeCard(
+                icon: Icons.phone_outlined,
+                title: profile.phone!,
+                message: 'Numéro partagé car un colis est en cours entre vous.',
+              ),
+            ],
+            const SectionHeader(title: 'Voyages proposés'),
+            _UserTrips(userId: profile.userId),
+            SectionHeader(
+              title: 'Avis reçus',
+              subtitle: profile.ratingCount > 0
+                  ? '★ ${profile.ratingAvg.toStringAsFixed(1)} sur ${profile.ratingCount} avis'
+                  : null,
+            ),
+            ReviewsSection(userId: profile.userId),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.profile});
+
+  final UserProfileEntity profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+
+    return AppCard(
+      child: Column(
+        children: [
+          AppAvatar(
+            name: profile.fullName,
+            imageUrl: profile.avatarUrl,
+            size: 88,
+            isVerified: profile.verificationStatus == VerificationStatus.approved,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            profile.fullName,
+            textAlign: TextAlign.center,
+            style: context.texts.headlineSmall,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text('@${profile.publicId}', style: context.texts.labelMedium),
+          const SizedBox(height: AppSpacing.md),
+          StatusPill.verification(context, profile.verificationStatus),
+          if (profile.city != null || profile.country != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.place_outlined, size: 15, color: tokens.textTertiary),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  [profile.city, profile.country].whereType<String>().join(', '),
+                  style: context.texts.bodySmall,
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          Divider(color: tokens.border),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _MiniStat(
+                icon: Icons.star_rounded,
+                value: profile.ratingCount == 0 ? '—' : profile.ratingAvg.toStringAsFixed(1),
+                label: 'Note',
+              ),
+              Container(width: 1, height: 34, color: tokens.border),
+              _MiniStat(
+                icon: Icons.reviews_outlined,
+                value: '${profile.ratingCount}',
+                label: profile.ratingCount > 1 ? 'Avis' : 'Avis',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.icon, required this.value, required this.label});
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Icon(icon, size: 18, color: context.tokens.textSecondary),
+        const SizedBox(height: AppSpacing.xs),
+        Text(value, style: context.texts.titleMedium),
+        Text(label, style: context.texts.labelSmall),
+      ],
+    );
+  }
+}
+
+class _UserTrips extends ConsumerWidget {
+  const _UserTrips({required this.userId});
+
+  final String userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tripsAsync = ref.watch(userTripsProvider(userId));
+
+    return tripsAsync.when(
+      loading: () => const SkeletonGroup(child: TripCardSkeleton()),
+      error: (error, _) => ErrorStateView(
+        compact: true,
+        message: 'Les voyages de ce membre n\'ont pas pu être chargés.',
+        onRetry: () => ref.invalidate(userTripsProvider(userId)),
+      ),
+      data: (trips) {
+        if (trips.isEmpty) {
+          return const EmptyStateView(
+            compact: true,
+            icon: Icons.luggage_outlined,
+            title: 'Aucun voyage publié',
+            message: 'Ce membre n\'a pas encore annoncé de trajet.',
+          );
+        }
+
+        return Column(
+          children: [
+            for (final trip in trips) ...[
+              TripCard(trip: trip, onTap: () => context.push('/trip/${trip.id}')),
+              const SizedBox(height: AppSpacing.md),
+            ],
+          ],
+        );
+      },
     );
   }
 }

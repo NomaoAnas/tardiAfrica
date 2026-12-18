@@ -1,12 +1,20 @@
 // lib/features/profile/presentation/screens/edit_profile_screen.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import '../../../../core/constants/app_enums.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_feedback.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/location_selector.dart';
+import '../../../../core/widgets/state_views.dart';
 import '../providers/profile_providers.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -18,21 +26,26 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  late TextEditingController _nameController;
-  late TextEditingController _publicIdController;
-  late TextEditingController _phoneController;
-  String? _selectedCountry;
-  String? _selectedCity;
+
+  late final _nameController = TextEditingController();
+  late final _publicIdController = TextEditingController();
+  late final _phoneController = TextEditingController();
+
+  String? _country;
+  String? _city;
+
+  bool _isSaving = false;
+  bool _isUploadingAvatar = false;
 
   @override
   void initState() {
     super.initState();
     final profile = ref.read(myProfileNotifierProvider).profile;
-    _nameController = TextEditingController(text: profile?.fullName ?? '');
-    _publicIdController = TextEditingController(text: profile?.publicId ?? '');
-    _phoneController = TextEditingController(text: profile?.phone ?? '');
-    _selectedCountry = profile?.country;
-    _selectedCity = profile?.city;
+    _nameController.text = profile?.fullName ?? '';
+    _publicIdController.text = profile?.publicId ?? '';
+    _phoneController.text = profile?.phone ?? '';
+    _country = profile?.country;
+    _city = profile?.city;
   }
 
   @override
@@ -43,68 +56,89 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _pickAndUploadAvatar() async {
+  Future<void> _pickAvatar() async {
     final profile = ref.read(myProfileNotifierProvider).profile;
     if (profile == null) return;
 
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (picked == null) return;
+    final source = await _askImageSource();
+    if (source == null || !mounted) return;
 
+    // On compresse et borne la taille dès la prise de vue : un original de
+    // 8 Mo dépasserait la limite d'upload du serveur.
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      imageQuality: 80,
+      maxWidth: 1024,
+      maxHeight: 1024,
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() => _isUploadingAvatar = true);
     final success = await ref.read(myProfileNotifierProvider.notifier).uploadAvatar(
           userId: profile.userId,
           filePath: picked.path,
         );
 
     if (!mounted) return;
-    
-    final colorScheme = Theme.of(context).colorScheme;
-    
-    if (!success) {
-      final error = ref.read(myProfileNotifierProvider).errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? "Erreur lors de l'upload"),
-          backgroundColor: colorScheme.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+    setState(() => _isUploadingAvatar = false);
+
+    if (success) {
+      AppFeedback.success(context, 'Photo de profil mise à jour.');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('✅ Photo de profil mise à jour'),
-          backgroundColor: colorScheme.primary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+      AppFeedback.error(
+        context,
+        ref.read(myProfileNotifierProvider).errorMessage ?? "Envoi de la photo impossible",
       );
     }
   }
 
-  Future<void> _handleSave() async {
+  Future<ImageSource?> _askImageSource() {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choisir dans la galerie'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Prendre une photo'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
     final profile = ref.read(myProfileNotifierProvider).profile;
     if (profile == null) return;
 
-    final colorScheme = Theme.of(context).colorScheme;
+    setState(() => _isSaving = true);
 
-    final newPublicId = _publicIdController.text.trim();
-    if (newPublicId != profile.publicId) {
+    final publicId = _publicIdController.text.trim().toLowerCase();
+
+    // On vérifie la disponibilité avant d'envoyer : le message est plus clair
+    // qu'un 409 renvoyé après coup, et le champ concerné est identifié.
+    if (publicId != profile.publicId) {
       final available = await ref
           .read(myProfileNotifierProvider.notifier)
-          .checkPublicIdAvailable(newPublicId, profile.userId);
+          .checkPublicIdAvailable(publicId, profile.userId);
+
+      if (!mounted) return;
       if (!available) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text("Cet identifiant public est déjà pris"),
-            backgroundColor: colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        );
+        setState(() => _isSaving = false);
+        AppFeedback.error(context, 'L\'identifiant « $publicId » est déjà pris.');
         return;
       }
     }
@@ -112,229 +146,206 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final success = await ref.read(myProfileNotifierProvider.notifier).updateProfile(
           userId: profile.userId,
           fullName: _nameController.text.trim(),
-          publicId: newPublicId,
+          publicId: publicId,
           phone: _phoneController.text.trim(),
-          country: _selectedCountry,
-          city: _selectedCity,
+          country: _country,
+          city: _city,
         );
 
     if (!mounted) return;
+    setState(() => _isSaving = false);
 
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('✅ Profil mis à jour avec succès'),
-          backgroundColor: colorScheme.primary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+    if (!success) {
+      AppFeedback.error(
+        context,
+        ref.read(myProfileNotifierProvider).errorMessage ?? 'Enregistrement impossible',
       );
-      Navigator.of(context).pop();
-    } else {
-      final error = ref.read(myProfileNotifierProvider).errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? "Erreur lors de la mise à jour"),
-          backgroundColor: colorScheme.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      return;
     }
+
+    AppFeedback.success(context, 'Profil mis à jour.');
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final profileState = ref.watch(myProfileNotifierProvider);
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final profile = ref.watch(myProfileNotifierProvider).profile;
+
+    if (profile == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Modifier mon profil')),
+        body: const LoadingView(),
+      );
+    }
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-        title: Text(
-          'Modifier le profil',
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: colorScheme.onSurface,
+      appBar: AppBar(title: const Text('Modifier mon profil')),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.huge,
           ),
-        ),
-        centerTitle: true,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_rounded,
-            color: colorScheme.onSurface,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Avatar
-                Center(
-                  child: GestureDetector(
-                    onTap: _pickAndUploadAvatar,
-                    child: Stack(
-                      children: [
-                        CircleAvatar(
-                          radius: 56,
-                          backgroundColor: colorScheme.primary.withOpacity(0.1),
-                          backgroundImage: profileState.profile?.avatarUrl != null
-                              ? NetworkImage(profileState.profile!.avatarUrl!)
-                              : null,
-                          child: profileState.profile?.avatarUrl == null
-                              ? Icon(
-                                  Icons.person_rounded,
-                                  size: 48,
-                                  color: colorScheme.primary,
-                                )
-                              : null,
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primary,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: colorScheme.surface,
-                                width: 2,
-                              ),
-                            ),
-                            child: Icon(
-                              Icons.camera_alt_rounded,
-                              size: 16,
-                              color: colorScheme.onPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    'Appuyez pour changer la photo',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 32),
-                // Champs du formulaire
-                AppTextField(
-                  label: 'Nom complet',
-                  controller: _nameController,
-                  validator: (v) => Validators.validateRequired(v, fieldName: "Le nom"),
-                  prefixIcon: Icon(
-                    Icons.person_outline_rounded,
-                    size: 20,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                AppTextField(
-                  label: 'Identifiant public',
-                  controller: _publicIdController,
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return "L'identifiant est requis";
-                    if (!RegExp(r'^[a-zA-Z0-9._]{3,30}$').hasMatch(v.trim())) {
-                      return "3 à 30 caractères : lettres, chiffres, points, underscores";
-                    }
-                    return null;
-                  },
-                  prefixIcon: Icon(
-                    Icons.alternate_email_rounded,
-                    size: 20,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                // ✅ Texte d'aide ajouté en dessous du champ
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, left: 4),
-                  child: Text(
-                    '3 à 30 caractères : lettres, chiffres, points, underscores',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                AppTextField(
-                  label: 'Téléphone',
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  validator: Validators.validatePhone,
-                  prefixIcon: Icon(
-                    Icons.phone_outlined,
-                    size: 20,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                CountrySelector(
-                  value: _selectedCountry,
-                  labelText: 'Pays',
-                  onChanged: (value) => setState(() {
-                    _selectedCountry = value;
-                    _selectedCity = null;
-                  }),
-                ),
-                const SizedBox(height: 16),
-                CitySelector(
-                  selectedCountry: _selectedCountry,
-                  value: _selectedCity,
-                  labelText: 'Ville',
-                  onChanged: (value) => setState(() => _selectedCity = value),
-                ),
-                const SizedBox(height: 24),
-                AppButton(
-                  label: 'Enregistrer',
-                  isLoading: profileState.isLoading,
-                  onPressed: _handleSave,
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: profileState.isLoading ? null : () => Navigator.of(context).pop(),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 50),
-                    side: BorderSide(
-                      color: colorScheme.outlineVariant,
-                      width: 1.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    foregroundColor: colorScheme.onSurfaceVariant,
-                  ),
-                  child: Text(
-                    'Annuler',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
+          children: [
+            Center(
+              child: _AvatarPicker(
+                name: profile.fullName,
+                imageUrl: profile.avatarUrl,
+                isVerified: profile.verificationStatus == VerificationStatus.approved,
+                isUploading: _isUploadingAvatar,
+                onTap: _pickAvatar,
+              ),
             ),
-          ),
+            const SizedBox(height: AppSpacing.xxl),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Informations', style: context.texts.titleSmall),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Nom complet',
+                    isRequired: true,
+                    controller: _nameController,
+                    prefixIcon: Icons.person_outline_rounded,
+                    textCapitalization: TextCapitalization.words,
+                    validator: (value) => Validators.validateRequired(value, fieldName: 'Le nom'),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Identifiant public',
+                    isRequired: true,
+                    controller: _publicIdController,
+                    prefixIcon: Icons.alternate_email_rounded,
+                    helper: 'Lettres minuscules, chiffres et points uniquement.',
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9.]')),
+                      TextInputFormatter.withFunction(
+                        (_, next) => next.copyWith(text: next.text.toLowerCase()),
+                      ),
+                    ],
+                    validator: (value) {
+                      final trimmed = value?.trim() ?? '';
+                      if (trimmed.length < 3) {
+                        return "L'identifiant doit contenir au moins 3 caractères";
+                      }
+                      if (!RegExp(r'^[a-z0-9.]+$').hasMatch(trimmed)) {
+                        return 'Caractères autorisés : lettres, chiffres et points';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Téléphone',
+                    controller: _phoneController,
+                    hint: '+221 77 000 00 00',
+                    keyboardType: TextInputType.phone,
+                    prefixIcon: Icons.phone_outlined,
+                    validator: (value) {
+                      // Champ facultatif : on ne valide le format que s'il est rempli.
+                      if (value == null || value.trim().isEmpty) return null;
+                      return Validators.validatePhone(value);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Localisation', style: context.texts.titleSmall),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Affichée sur votre profil public.',
+                    style: context.texts.bodySmall,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  CountrySelector(
+                    labelText: 'Pays',
+                    value: _country,
+                    onChanged: (value) => setState(() {
+                      _country = value;
+                      _city = null;
+                    }),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  CitySelector(
+                    labelText: 'Ville',
+                    selectedCountry: _country,
+                    value: _city,
+                    onChanged: (value) => setState(() => _city = value),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xxl),
+            AppButton(
+              label: 'Enregistrer',
+              isLoading: _isSaving,
+              onPressed: _save,
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _AvatarPicker extends StatelessWidget {
+  const _AvatarPicker({
+    required this.name,
+    required this.imageUrl,
+    required this.isVerified,
+    required this.isUploading,
+    required this.onTap,
+  });
+
+  final String name;
+  final String? imageUrl;
+  final bool isVerified;
+  final bool isUploading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            AppAvatar(name: name, imageUrl: imageUrl, size: 104, isVerified: isVerified),
+            if (isUploading)
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppButton.ghost(
+          label: 'Changer la photo',
+          icon: Icons.photo_camera_outlined,
+          size: AppButtonSize.small,
+          onPressed: isUploading ? null : onTap,
+        ),
+      ],
     );
   }
 }

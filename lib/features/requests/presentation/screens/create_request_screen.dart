@@ -1,18 +1,26 @@
 // lib/features/requests/presentation/screens/create_request_screen.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_feedback.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/location_selector.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../trips/domain/entities/trip_entity.dart';
+import '../../../trips/presentation/providers/trip_providers.dart';
 import '../providers/request_providers.dart';
 
 class CreateRequestScreen extends ConsumerStatefulWidget {
-  final TripEntity trip;
   const CreateRequestScreen({super.key, required this.trip});
+
+  final TripEntity trip;
 
   @override
   ConsumerState<CreateRequestScreen> createState() => _CreateRequestScreenState();
@@ -22,15 +30,22 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   final _formKey = GlobalKey<FormState>();
   final _weightController = TextEditingController();
   final _descriptionController = TextEditingController();
-  String? _countryReceive;
-  String? _cityReceive;
   final _neighborhoodController = TextEditingController();
+  final _recipientNameController = TextEditingController();
+  final _recipientPhoneController = TextEditingController();
+
+  late String? _country = widget.trip.arrivalCountry;
+  late String? _city = widget.trip.arrivalCity;
+
+  double _weight = 0;
 
   @override
   void initState() {
     super.initState();
-    _countryReceive = widget.trip.arrivalCountry;
-    _cityReceive = widget.trip.arrivalCity;
+    _weightController.addListener(() {
+      final parsed = double.tryParse(_weightController.text.trim().replaceAll(',', '.')) ?? 0;
+      if (parsed != _weight) setState(() => _weight = parsed);
+    });
   }
 
   @override
@@ -38,299 +53,305 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     _weightController.dispose();
     _descriptionController.dispose();
     _neighborhoodController.dispose();
+    _recipientNameController.dispose();
+    _recipientPhoneController.dispose();
     super.dispose();
   }
 
+  double get _estimatedCost => _weight * widget.trip.pricePerKg;
+
   Future<void> _handleSubmit() async {
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
-    final requestedWeight = double.parse(_weightController.text.trim());
-    if (requestedWeight > widget.trip.availableWeight) {
-      final colorScheme = Theme.of(context).colorScheme;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Le poids demandé dépasse le poids disponible (${widget.trip.availableWeight} kg)'),
-          backgroundColor: colorScheme.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
-      return;
-    }
-
-    final user = ref.read(authNotifierProvider).user;
-    if (user == null) return;
+    if (ref.read(authNotifierProvider).user == null) return;
 
     final success = await ref.read(myRequestsNotifierProvider.notifier).createRequest(
           tripId: widget.trip.id,
-          tripOwnerId: widget.trip.ownerId,
-          senderId: user.id,
-          weight: requestedWeight,
-          description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
-          country: _countryReceive ?? '',
-          city: _cityReceive ?? '',
-          neighborhood: _neighborhoodController.text.trim().isEmpty ? null : _neighborhoodController.text.trim(),
+          weight: _weight,
+          description: _trimmedOrNull(_descriptionController.text),
+          country: _country ?? '',
+          city: _city ?? '',
+          neighborhood: _trimmedOrNull(_neighborhoodController.text),
+          recipientName: _trimmedOrNull(_recipientNameController.text),
+          recipientPhone: _trimmedOrNull(_recipientPhoneController.text),
         );
 
     if (!mounted) return;
 
-    final colorScheme = Theme.of(context).colorScheme;
-
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('✅ Votre demande a été envoyée au voyageur'),
-          backgroundColor: colorScheme.primary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+    if (!success) {
+      AppFeedback.error(
+        context,
+        ref.read(myRequestsNotifierProvider).errorMessage ?? "Envoi de la demande impossible",
       );
-      Navigator.of(context).pop();
-    } else {
-      final error = ref.read(myRequestsNotifierProvider).errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? "Erreur lors de l'envoi de la demande"),
-          backgroundColor: colorScheme.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      return;
     }
+
+    // Le voyage affiche un poids disponible qui vient peut-être de changer.
+    ref.invalidate(tripDetailProvider(widget.trip.id));
+
+    AppFeedback.success(context, 'Demande envoyée. Suivez-la depuis « Mes demandes ».');
+    Navigator.of(context).pop();
+  }
+
+  static String? _trimmedOrNull(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(myRequestsNotifierProvider);
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final trip = widget.trip;
+    final isSubmitting = ref.watch(myRequestsNotifierProvider.select((s) => s.isLoading));
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-        title: Text(
-          'Envoyer une demande',
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: colorScheme.onSurface,
+      appBar: AppBar(title: const Text('Envoyer un colis')),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.huge,
           ),
-        ),
-        centerTitle: true,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_rounded,
-            color: colorScheme.onSurface,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
+          children: [
+            _TripSummary(trip: trip),
+            const SizedBox(height: AppSpacing.lg),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Votre colis', style: context.texts.titleSmall),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Poids du colis (kg)',
+                    isRequired: true,
+                    controller: _weightController,
+                    hint: '3',
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                    prefixIcon: Icons.scale_rounded,
+                    helper: 'Maximum ${_format(trip.availableWeight)} kg disponibles sur ce voyage.',
+                    validator: (value) {
+                      final base = Validators.validatePositiveNumber(
+                        value?.replaceAll(',', '.'),
+                        fieldName: 'Le poids',
+                      );
+                      if (base != null) return base;
+
+                      final parsed = double.parse(value!.trim().replaceAll(',', '.'));
+                      if (parsed > trip.availableWeight) {
+                        return 'Il ne reste que ${_format(trip.availableWeight)} kg disponibles';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Contenu du colis',
+                    controller: _descriptionController,
+                    hint: 'Décrivez ce que vous envoyez : vêtements, documents…',
+                    maxLines: 4,
+                    minLines: 3,
+                    maxLength: 1000,
+                    textCapitalization: TextCapitalization.sentences,
+                    helper: 'Le voyageur accepte plus facilement une demande détaillée.',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Lieu de récupération', style: context.texts.titleSmall),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Où le destinataire viendra-t-il chercher le colis ?',
+                    style: context.texts.bodySmall,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  CountrySelector(
+                    labelText: 'Pays',
+                    value: _country,
+                    onChanged: (value) => setState(() {
+                      _country = value;
+                      _city = null;
+                    }),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  CitySelector(
+                    labelText: 'Ville',
+                    selectedCountry: _country,
+                    value: _city,
+                    onChanged: (value) => setState(() => _city = value),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Quartier ou repère',
+                    controller: _neighborhoodController,
+                    hint: 'Médina, près du marché…',
+                    prefixIcon: Icons.place_outlined,
+                    textCapitalization: TextCapitalization.words,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Destinataire', style: context.texts.titleSmall),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Visible uniquement par le voyageur, pour organiser la remise. '
+                    'Une fois la demande acceptée, vous recevrez un code à lui transmettre.',
+                    style: context.texts.bodySmall,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Nom du destinataire',
+                    controller: _recipientNameController,
+                    hint: 'Fatou Sow',
+                    prefixIcon: Icons.person_outline_rounded,
+                    textCapitalization: TextCapitalization.words,
+                    maxLength: 80,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Téléphone du destinataire',
+                    controller: _recipientPhoneController,
+                    hint: '+221 77 000 00 00',
+                    prefixIcon: Icons.phone_outlined,
+                    keyboardType: TextInputType.phone,
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ().-]'))],
+                    maxLength: 30,
+                  ),
+                ],
+              ),
+            ),
+            if (_weight > 0) ...[
+              const SizedBox(height: AppSpacing.lg),
+              _CostEstimate(
+                weight: _weight,
+                pricePerKg: trip.pricePerKg,
+                currency: trip.currency,
+                total: _estimatedCost,
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xxl),
+            AppButton(
+              label: 'Envoyer la demande',
+              icon: Icons.send_rounded,
+              isLoading: isSubmitting,
+              onPressed: _handleSubmit,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Le voyageur reçoit votre demande et décide de l\'accepter. '
+              'Le montant est figé dès l\'envoi ; le paiement se fait directement entre vous.',
+              textAlign: TextAlign.center,
+              style: context.texts.bodySmall,
+            ),
+          ],
         ),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Form(
-            key: _formKey,
+    );
+  }
+
+  static String _format(double value) {
+    final rounded = (value * 10).round() / 10;
+    if (rounded == rounded.roundToDouble()) return rounded.toInt().toString();
+    return rounded.toString().replaceAll('.', ',');
+  }
+}
+
+/// Rappel du voyage concerné, pour que l'expéditeur garde le contexte sous
+/// les yeux pendant qu'il remplit le formulaire.
+class _TripSummary extends StatelessWidget {
+  const _TripSummary({required this.trip});
+
+  final TripEntity trip;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      color: context.colors.secondaryContainer,
+      borderColor: context.colors.secondary.withValues(alpha: 0.18),
+      child: Row(
+        children: [
+          Icon(Icons.flight_takeoff_rounded, size: 20, color: context.colors.secondary),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Info voyage
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: colorScheme.primary.withOpacity(0.15),
-                      width: 1,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.flight_takeoff_rounded,
-                            size: 18,
-                            color: colorScheme.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${widget.trip.departureCity} → ${widget.trip.arrivalCity}',
-                              style: textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.scale_outlined,
-                            size: 16,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${widget.trip.availableWeight} kg disponible',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Icon(
-                            Icons.attach_money_outlined,
-                            size: 16,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${widget.trip.pricePerKg} ${widget.trip.currency}/kg',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.calendar_today_outlined,
-                            size: 16,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Départ : ${widget.trip.departureDate.day}/${widget.trip.departureDate.month}/${widget.trip.departureDate.year} à ${widget.trip.departureTime}',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                Text(
+                  '${trip.departureCity} → ${trip.arrivalCity}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.texts.titleSmall,
                 ),
-                const SizedBox(height: 24),
-                // Champs du formulaire
-                AppTextField(
-                  label: 'Poids du colis (kg)',
-                  controller: _weightController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  validator: (v) => Validators.validatePositiveNumber(v, fieldName: "Le poids"),
-                  prefixIcon: Icon(
-                    Icons.scale_outlined,
-                    size: 20,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                const SizedBox(height: 2),
+                Text(
+                  'Départ le ${DateFormat('d MMMM', 'fr_FR').format(trip.departureDate)} '
+                  'à ${trip.departureTime}',
+                  style: context.texts.bodySmall,
                 ),
-                const SizedBox(height: 16),
-                // TextArea corrigé - sans barre de scroll visible
-                Container(
-                  decoration: BoxDecoration(
-                    color: colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: colorScheme.outlineVariant,
-                      width: 1,
-                    ),
-                  ),
-                  child: TextFormField(
-                    controller: _descriptionController,
-                    maxLines: 3,
-                    minLines: 3,
-                    validator: (v) => Validators.validateRequired(v, fieldName: "La description"),
-                    keyboardType: TextInputType.multiline,
-                    textInputAction: TextInputAction.done,
-                    scrollPhysics: const ClampingScrollPhysics(), // ✅ Empêche le scroll excessif
-                    decoration: InputDecoration(
-                      labelText: 'Description du colis *',
-                      labelStyle: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      prefixIcon: Icon(
-                        Icons.description_outlined,
-                        size: 20,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      // ✅ Cache la barre de scroll
-                      filled: true,
-                      fillColor: colorScheme.surface,
-                    ),
-                    style: TextStyle(
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                CountrySelector(
-                  value: _countryReceive,
-                  labelText: 'Pays de réception',
-                  onChanged: (value) => setState(() {
-                    _countryReceive = value;
-                    _cityReceive = null;
-                  }),
-                ),
-                const SizedBox(height: 16),
-                CitySelector(
-                  selectedCountry: _countryReceive,
-                  value: _cityReceive,
-                  labelText: 'Ville de réception',
-                  onChanged: (value) => setState(() => _cityReceive = value),
-                ),
-                const SizedBox(height: 16),
-                AppTextField(
-                  label: 'Quartier (optionnel)',
-                  controller: _neighborhoodController,
-                  prefixIcon: Icon(
-                    Icons.location_on_outlined,
-                    size: 20,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                AppButton(
-                  label: 'Envoyer la demande',
-                  isLoading: state.isLoading,
-                  onPressed: _handleSubmit,
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: state.isLoading ? null : () => Navigator.of(context).pop(),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 50),
-                    side: BorderSide(
-                      color: colorScheme.outlineVariant,
-                      width: 1.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    foregroundColor: colorScheme.onSurfaceVariant,
-                  ),
-                  child: Text(
-                    'Annuler',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
               ],
             ),
           ),
-        ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Coût indicatif, recalculé à chaque frappe : c'est la première question que
+/// se pose un expéditeur, autant y répondre avant l'envoi.
+class _CostEstimate extends StatelessWidget {
+  const _CostEstimate({
+    required this.weight,
+    required this.pricePerKg,
+    required this.currency,
+    required this.total,
+  });
+
+  final double weight;
+  final double pricePerKg;
+  final String currency;
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    final numberFormat = NumberFormat.decimalPattern('fr_FR');
+
+    return AppCard(
+      color: context.colors.primaryContainer,
+      borderColor: context.colors.primary.withValues(alpha: 0.2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Coût estimé', style: context.texts.labelMedium),
+                const SizedBox(height: 2),
+                Text(
+                  '${numberFormat.format(weight)} kg × ${numberFormat.format(pricePerKg)} $currency',
+                  style: context.texts.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '${numberFormat.format(total)} $currency',
+            style: context.texts.headlineSmall?.copyWith(color: context.colors.primary),
+          ),
+        ],
       ),
     );
   }

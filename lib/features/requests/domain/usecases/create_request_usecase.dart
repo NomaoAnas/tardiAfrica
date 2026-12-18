@@ -10,23 +10,23 @@ class CreateRequestUsecase {
 
   Future<Either<Failure, PackageRequestEntity>> call({
     required String tripId,
-    required String tripOwnerId,
-    required String senderId,
     required double weight,
     String? description,
     required String country,
     required String city,
     String? neighborhood,
+    String? recipientName,
+    String? recipientPhone,
   }) {
     return repository.createRequest(
       tripId: tripId,
-      tripOwnerId: tripOwnerId,
-      senderId: senderId,
       weight: weight,
       description: description,
       country: country,
       city: city,
       neighborhood: neighborhood,
+      recipientName: recipientName,
+      recipientPhone: recipientPhone,
     );
   }
 }

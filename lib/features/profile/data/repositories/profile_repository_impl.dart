@@ -1,6 +1,6 @@
 // lib/features/profile/data/repositories/profile_repository_impl.dart
 import 'package:fpdart/fpdart.dart';
-import '../../../../core/errors/exceptions.dart';
+
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../../domain/repositories/profile_repository.dart';
@@ -11,32 +11,22 @@ class ProfileRepositoryImpl implements ProfileRepository {
 
   const ProfileRepositoryImpl(this.remoteDatasource);
 
-  @override
-  Future<Either<Failure, UserProfileEntity>> getProfile(String userId) async {
+  Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
     try {
-      final profile = await remoteDatasource.getProfile(userId);
-      return Right(profile);
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(e.message));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
+      return Right(await run());
+    } catch (error) {
+      return Left(Failure.from(error));
     }
   }
 
   @override
-  Future<Either<Failure, UserProfileEntity>> getProfileByPublicId(String publicId) async {
-    try {
-      final profile = await remoteDatasource.getProfileByPublicId(publicId);
-      return Right(profile);
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(e.message));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, UserProfileEntity>> getProfile(String userId) {
+    return _guard(() => remoteDatasource.getProfile(userId));
+  }
+
+  @override
+  Future<Either<Failure, UserProfileEntity>> getProfileByPublicId(String publicId) {
+    return _guard(() => remoteDatasource.getProfileByPublicId(publicId));
   }
 
   @override
@@ -47,45 +37,31 @@ class ProfileRepositoryImpl implements ProfileRepository {
     String? phone,
     String? country,
     String? city,
-  }) async {
-    try {
-      final profile = await remoteDatasource.updateProfile(
-        userId: userId,
-        fullName: fullName,
-        publicId: publicId,
-        phone: phone,
-        country: country,
-        city: city,
-      );
-      return Right(profile);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  }) {
+    // On ne peut modifier que son propre profil : le serveur applique la
+    // modification a l'utilisateur du token.
+    return _guard(() => remoteDatasource.updateProfile(
+          fullName: fullName,
+          publicId: publicId,
+          phone: phone,
+          country: country,
+          city: city,
+        ));
   }
 
   @override
-  Future<Either<Failure, bool>> isPublicIdAvailable(String publicId, {required String currentUserId}) async {
-    try {
-      final available = await remoteDatasource.isPublicIdAvailable(publicId, currentUserId: currentUserId);
-      return Right(available);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, bool>> isPublicIdAvailable(
+    String publicId, {
+    required String currentUserId,
+  }) {
+    return _guard(() => remoteDatasource.isPublicIdAvailable(publicId));
   }
 
   @override
-  Future<Either<Failure, String>> uploadAvatar({required String userId, required String filePath}) async {
-    try {
-      final url = await remoteDatasource.uploadAvatar(userId: userId, filePath: filePath);
-      return Right(url);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, String>> uploadAvatar({
+    required String userId,
+    required String filePath,
+  }) {
+    return _guard(() => remoteDatasource.uploadAvatar(filePath: filePath));
   }
 }

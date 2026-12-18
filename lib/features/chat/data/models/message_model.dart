@@ -13,15 +13,16 @@ class MessageModel extends MessageEntity {
     required super.createdAt,
   });
 
-  factory MessageModel.fromMap(String id, Map<String, dynamic> map) {
+  factory MessageModel.fromJson(Map<String, dynamic> json) {
     return MessageModel(
-      id: id,
-      conversationId: map['conversationId'] as String,
-      senderId: map['senderId'] as String,
-      content: map['content'] as String,
-      type: MessageTypeX.fromString(map['type'] as String? ?? 'text'),
-      isRead: map['isRead'] as bool? ?? false,
-      createdAt: DateTime.parse(map['createdAt'] as String),
+      id: json['id'] as String,
+      conversationId: json['conversationId'] as String,
+      senderId: json['senderId'] as String,
+      content: json['content'] as String,
+      type: MessageTypeX.fromString(json['type'] as String? ?? 'text'),
+      isRead: json['isRead'] as bool? ?? false,
+      // Le serveur envoie de l'UTC : l'heure affichée doit être locale.
+      createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
     );
   }
 }

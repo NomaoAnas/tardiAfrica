@@ -1,7 +1,7 @@
 // lib/features/verification/presentation/providers/verification_providers.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_enums.dart';
-import '../../../../core/network/appwrite_client.dart';
+import '../../../../core/network/network_providers.dart';
 import '../../data/datasources/verification_remote_datasource.dart';
 import '../../data/repositories/verification_repository_impl.dart';
 import '../../domain/repositories/verification_repository.dart';
@@ -9,7 +9,7 @@ import '../../domain/usecases/get_my_verification_status_usecase.dart';
 import '../../domain/usecases/submit_verification_request_usecase.dart';
 
 final verificationRemoteDatasourceProvider = Provider<VerificationRemoteDatasource>((ref) {
-  return VerificationRemoteDatasourceImpl(AppwriteClientProvider.databases, AppwriteClientProvider.storage);
+  return VerificationRemoteDatasourceImpl(ref.watch(apiClientProvider));
 });
 
 final verificationRepositoryProvider = Provider<VerificationRepository>((ref) {

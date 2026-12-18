@@ -1,93 +1,52 @@
 // lib/features/verification/data/datasources/verification_remote_datasource.dart
-import 'package:appwrite/appwrite.dart';
 import '../../../../core/constants/app_enums.dart';
-import '../../../../core/errors/exceptions.dart';
-import '../../../../core/network/appwrite_client.dart';
+import '../../../../core/network/api_client.dart';
 import '../models/verification_request_model.dart';
 
 abstract class VerificationRemoteDatasource {
   Future<VerificationRequestModel> submitRequest({
-    required String userId,
     required List<String> documentFilePaths,
     required VerificationDocumentType documentType,
   });
 
-  Future<VerificationRequestModel?> getMyLatestRequest(String userId);
+  Future<VerificationRequestModel?> getMyLatestRequest();
+
+  Future<VerificationStatus> getUserStatus(String userId);
 }
 
 class VerificationRemoteDatasourceImpl implements VerificationRemoteDatasource {
-  final Databases databases;
-  final Storage storage;
+  final ApiClient _api;
 
-  const VerificationRemoteDatasourceImpl(this.databases, this.storage);
+  const VerificationRemoteDatasourceImpl(this._api);
 
+  /// Les pieces d'identite partent en multipart vers l'API Node, qui les
+  /// depose dans un bucket Appwrite prive : contrairement a l'ancien flux,
+  /// elles ne sont jamais accessibles via une URL publique.
   @override
   Future<VerificationRequestModel> submitRequest({
-    required String userId,
     required List<String> documentFilePaths,
     required VerificationDocumentType documentType,
   }) async {
-    try {
-      final List<String> uploadedUrls = [];
-      for (final path in documentFilePaths) {
-        final file = await storage.createFile(
-          bucketId: AppwriteConstants.verificationDocsBucket,
-          fileId: ID.unique(),
-          file: InputFile.fromPath(path: path),
-          permissions: [Permission.read(Role.user(userId))],
-        );
-        final url =
-            '${AppwriteConstants.endpoint}/storage/buckets/${AppwriteConstants.verificationDocsBucket}/files/${file.$id}/view?project=${AppwriteConstants.projectId}';
-        uploadedUrls.add(url);
-      }
-
-      final doc = await databases.createDocument(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.verificationRequestsCollection,
-        documentId: ID.unique(),
-        data: {
-          'userId': userId,
-          'documentUrls': uploadedUrls,
-          'documentType': documentType.value,
-          'status': 'pending',
-          'submittedAt': DateTime.now().toIso8601String(),
-          'reviewedAt': null,
-          'reviewNote': null,
-        },
-        permissions: [Permission.read(Role.user(userId))],
-      );
-
-      // Synchronise le statut public sur le profil utilisateur
-      await databases.updateDocument(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.usersCollection,
-        documentId: userId,
-        data: {'verificationStatus': 'pending'},
-      );
-
-      return VerificationRequestModel.fromMap(doc.$id, doc.data);
-    } on AppwriteException catch (e) {
-      throw ServerException(e.message ?? "Erreur lors de l'envoi de la demande de vérification");
-    }
+    final json = await _api.upload(
+      '/verification',
+      field: 'documents',
+      filePaths: documentFilePaths,
+      fields: {'documentType': documentType.value},
+    );
+    return VerificationRequestModel.fromJson(json['request'] as Map<String, dynamic>);
   }
 
   @override
-  Future<VerificationRequestModel?> getMyLatestRequest(String userId) async {
-    try {
-      final result = await databases.listDocuments(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.verificationRequestsCollection,
-        queries: [
-          Query.equal('userId', userId),
-          Query.orderDesc('submittedAt'),
-          Query.limit(1),
-        ],
-      );
-      if (result.documents.isEmpty) return null;
-      final doc = result.documents.first;
-      return VerificationRequestModel.fromMap(doc.$id, doc.data);
-    } on AppwriteException catch (e) {
-      throw ServerException(e.message ?? "Erreur lors du chargement du statut de vérification");
-    }
+  Future<VerificationRequestModel?> getMyLatestRequest() async {
+    final json = await _api.get('/verification/me');
+    final request = json['request'];
+    if (request == null) return null;
+    return VerificationRequestModel.fromJson(request as Map<String, dynamic>);
+  }
+
+  @override
+  Future<VerificationStatus> getUserStatus(String userId) async {
+    final json = await _api.get('/verification/status/$userId');
+    return VerificationStatusX.fromString(json['status'] as String? ?? 'none');
   }
 }

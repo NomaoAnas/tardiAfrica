@@ -4,11 +4,21 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:google_fonts/google_fonts.dart';
+
 import '../../../../core/constants/app_enums.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_feedback.dart';
+import '../../../../core/widgets/state_views.dart';
+import '../../../../core/widgets/status_pill.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../profile/presentation/providers/profile_providers.dart';
 import '../providers/verification_providers.dart';
+
+/// Nombre maximum de documents acceptés par le serveur.
+const _maxDocuments = 5;
 
 class RequestVerificationScreen extends ConsumerStatefulWidget {
   const RequestVerificationScreen({super.key});
@@ -18,32 +28,66 @@ class RequestVerificationScreen extends ConsumerStatefulWidget {
 }
 
 class _RequestVerificationScreenState extends ConsumerState<RequestVerificationScreen> {
-  VerificationDocumentType _selectedType = VerificationDocumentType.nationalId;
+  VerificationDocumentType _type = VerificationDocumentType.nationalId;
   final List<String> _filePaths = [];
 
-  Future<void> _pickDocument() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (picked != null) {
-      setState(() => _filePaths.add(picked.path));
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final user = ref.read(authNotifierProvider).user;
+      if (user != null) {
+        ref.read(verificationNotifierProvider.notifier).loadMyVerificationStatus(user.id);
+      }
+    });
+  }
+
+  Future<void> _addDocument() async {
+    if (_filePaths.length >= _maxDocuments) {
+      AppFeedback.info(context, 'Vous pouvez joindre $_maxDocuments documents au maximum.');
+      return;
     }
-  }
 
-  Future<void> _removeDocument(int index) async {
-    setState(() => _filePaths.removeAt(index));
-  }
-
-  Future<void> _handleSubmit() async {
-    if (_filePaths.isEmpty) {
-      final colorScheme = Theme.of(context).colorScheme;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Ajoutez au moins une photo de votre document'),
-          backgroundColor: colorScheme.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Photographier le document'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choisir dans la galerie'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
         ),
-      );
+      ),
+    );
+
+    if (source == null) return;
+
+    // Qualité un peu plus élevée que pour un avatar : les mentions d'une
+    // pièce d'identité doivent rester lisibles à la relecture.
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      imageQuality: 88,
+      maxWidth: 1800,
+    );
+    if (picked == null) return;
+
+    setState(() => _filePaths.add(picked.path));
+  }
+
+  Future<void> _submit() async {
+    if (_filePaths.isEmpty) {
+      AppFeedback.error(context, 'Ajoutez au moins une photo de votre document.');
       return;
     }
 
@@ -53,307 +97,316 @@ class _RequestVerificationScreenState extends ConsumerState<RequestVerificationS
     final success = await ref.read(verificationNotifierProvider.notifier).submitRequest(
           userId: user.id,
           documentFilePaths: _filePaths,
-          documentType: _selectedType,
+          documentType: _type,
         );
 
     if (!mounted) return;
 
-    final colorScheme = Theme.of(context).colorScheme;
-
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('✅ Votre demande a été envoyée, elle sera examinée par notre équipe'),
-          backgroundColor: colorScheme.primary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+    if (!success) {
+      AppFeedback.error(
+        context,
+        ref.read(verificationNotifierProvider).errorMessage ?? "Envoi impossible",
       );
-      Navigator.of(context).pop();
-    } else {
-      final error = ref.read(verificationNotifierProvider).errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? "Erreur lors de l'envoi"),
-          backgroundColor: colorScheme.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      return;
     }
+
+    // Le profil affiche désormais « vérification en cours ».
+    ref.read(myProfileNotifierProvider.notifier).loadProfile(user.id);
+
+    AppFeedback.success(context, 'Demande envoyée — elle sera examinée sous peu.');
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(verificationNotifierProvider);
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+
+    // Une demande déjà en cours ou validée n'a pas à être resoumise : on
+    // affiche l'état plutôt qu'un formulaire qui serait refusé.
+    final isLocked = state.status == VerificationStatus.pending ||
+        state.status == VerificationStatus.approved;
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-        title: Text(
-          'Vérification du compte',
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        centerTitle: true,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_rounded,
-            color: colorScheme.onSurface,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Information
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: colorScheme.primary.withOpacity(0.15),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      color: colorScheme.primary,
-                      size: 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Pour obtenir le badge vérifié, fournissez une pièce d\'identité officielle. Votre demande sera examinée par notre équipe sous 48h.',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+      appBar: AppBar(title: const Text('Vérification d\'identité')),
+      body: isLocked
+          ? _StatusView(status: state.status, reviewNote: state.reviewNote)
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.huge,
               ),
-              const SizedBox(height: 24),
-              // Type de document
-              Text(
-                'Type de document',
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
+              children: [
+                const AppNoticeCard(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Vos documents restent privés',
+                  message: 'Ils sont transmis de façon chiffrée, stockés dans un espace '
+                      'non public et servent uniquement à confirmer votre identité.',
                 ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant,
-                    width: 1,
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: SegmentedButton<VerificationDocumentType>(
-                  segments: const [
-                    ButtonSegment(
-                      value: VerificationDocumentType.nationalId,
-                      label: Text('CNI'),
-                      icon: Icon(Icons.credit_card_rounded, size: 18),
-                    ),
-                    ButtonSegment(
-                      value: VerificationDocumentType.passport,
-                      label: Text('Passeport'),
-                      icon: Icon(Icons.description_rounded, size: 18),
-                    ),
-                    ButtonSegment(
-                      value: VerificationDocumentType.drivingLicense,
-                      label: Text('Permis'),
-                      icon: Icon(Icons.assignment_rounded, size: 18),
-                    ),
-                  ],
-                  selected: {_selectedType},
-                  onSelectionChanged: (selection) => setState(() => _selectedType = selection.first),
-                  style: SegmentedButton.styleFrom(
-                    selectedBackgroundColor: colorScheme.primary,
-                    selectedForegroundColor: colorScheme.onPrimary,
-                    backgroundColor: Colors.transparent,
-                    foregroundColor: colorScheme.onSurfaceVariant,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              // Photos du document
-              Text(
-                'Photos du document',
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Ajoutez une photo claire de votre document (recto/verso)',
-                style: textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (int i = 0; i < _filePaths.length; i++)
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.file(
-                            File(_filePaths[i]),
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              width: 100,
-                              height: 100,
-                              color: colorScheme.surfaceContainerHighest,
-                              child: Icon(
-                                Icons.image_outlined,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: GestureDetector(
-                            onTap: () => _removeDocument(i),
-                            child: Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                color: colorScheme.surface.withOpacity(0.9),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: colorScheme.outlineVariant,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 16,
-                                color: colorScheme.error,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 4,
-                          left: 4,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surface.withOpacity(0.9),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              '${i + 1}',
-                              style: textTheme.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  GestureDetector(
-                    onTap: _pickDocument,
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        color: colorScheme.surface,
-                        border: Border.all(
-                          color: colorScheme.outlineVariant,
-                          width: 2,
-                          style: BorderStyle.solid,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.add_photo_alternate_rounded,
-                            size: 32,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Ajouter',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                if (state.status == VerificationStatus.rejected &&
+                    state.reviewNote != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  AppNoticeCard(
+                    tone: AppNoticeTone.danger,
+                    icon: Icons.gpp_bad_rounded,
+                    title: 'Demande précédente refusée',
+                    message: state.reviewNote!,
                   ),
                 ],
-              ),
-              const SizedBox(height: 32),
-              AppButton(
-                label: 'Envoyer la demande',
-                isLoading: state.isLoading,
-                onPressed: _handleSubmit,
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: state.isLoading ? null : () => Navigator.of(context).pop(),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 50),
-                  side: BorderSide(
-                    color: colorScheme.outlineVariant,
-                    width: 1.5,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  foregroundColor: colorScheme.onSurfaceVariant,
-                ),
-                child: Text(
-                  'Annuler',
-                  style: GoogleFonts.inter(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: colorScheme.onSurfaceVariant,
+                const SectionHeader(title: 'Type de document'),
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Column(
+                    children: [
+                      for (final type in VerificationDocumentType.values)
+                        _TypeOption(
+                          type: type,
+                          selected: _type == type,
+                          onSelect: () => setState(() => _type = type),
+                        ),
+                    ],
                   ),
                 ),
+                SectionHeader(
+                  title: 'Photos du document',
+                  subtitle: _filePaths.isEmpty
+                      ? 'Recto et verso si votre document en comporte'
+                      : '${_filePaths.length} sur $_maxDocuments',
+                ),
+                _DocumentGrid(
+                  filePaths: _filePaths,
+                  onAdd: _addDocument,
+                  onRemove: (index) => setState(() => _filePaths.removeAt(index)),
+                ),
+                const SizedBox(height: AppSpacing.xxl),
+                AppButton(
+                  label: 'Envoyer ma demande',
+                  icon: Icons.verified_user_outlined,
+                  isLoading: state.isLoading,
+                  onPressed: _filePaths.isEmpty ? null : _submit,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'L\'examen prend généralement moins de 48 heures.',
+                  textAlign: TextAlign.center,
+                  style: context.texts.bodySmall,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _StatusView extends StatelessWidget {
+  const _StatusView({required this.status, this.reviewNote});
+
+  final VerificationStatus status;
+  final String? reviewNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final isApproved = status == VerificationStatus.approved;
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.xxl),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: isApproved ? context.tokens.successSurface : context.tokens.warningSurface,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              isApproved ? Icons.verified_rounded : Icons.hourglass_top_rounded,
+              size: 40,
+              color: isApproved ? context.tokens.success : context.tokens.warning,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          Text(
+            isApproved ? 'Identité vérifiée' : 'Demande en cours d\'examen',
+            textAlign: TextAlign.center,
+            style: context.texts.headlineSmall,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            isApproved
+                ? 'Votre badge est visible sur votre profil et sur toutes vos annonces.'
+                : 'Nous examinons vos documents. Vous serez informé dès qu\'une '
+                    'décision sera prise.',
+            textAlign: TextAlign.center,
+            style: context.texts.bodyMedium?.copyWith(height: 1.5),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          StatusPill.verification(context, status),
+          if (reviewNote != null) ...[
+            const SizedBox(height: AppSpacing.xl),
+            AppNoticeCard(message: reviewNote!, title: 'Note de l\'équipe'),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TypeOption extends StatelessWidget {
+  const _TypeOption({required this.type, required this.selected, required this.onSelect});
+
+  final VerificationDocumentType type;
+  final bool selected;
+  final VoidCallback onSelect;
+
+  (IconData, String, String) get _describe => switch (type) {
+        VerificationDocumentType.nationalId => (
+            Icons.badge_outlined,
+            'Carte nationale d\'identité',
+            'Recto et verso',
+          ),
+        VerificationDocumentType.passport => (
+            Icons.book_outlined,
+            'Passeport',
+            'Page avec la photo',
+          ),
+        VerificationDocumentType.drivingLicense => (
+            Icons.directions_car_outlined,
+            'Permis de conduire',
+            'Recto et verso',
+          ),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, title, subtitle) = _describe;
+    final scheme = context.colors;
+    final tokens = context.tokens;
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: AppRadius.mdAll,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onSelect,
+        child: AnimatedContainer(
+          duration: AppDuration.fast,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: selected ? scheme.primaryContainer : Colors.transparent,
+            borderRadius: AppRadius.mdAll,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: selected ? scheme.primary : tokens.textSecondary),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: context.texts.bodyLarge),
+                    Text(subtitle, style: context.texts.bodySmall),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
+              if (selected)
+                Icon(Icons.check_circle_rounded, size: 20, color: scheme.primary)
+              else
+                Icon(Icons.circle_outlined, size: 20, color: tokens.borderStrong),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DocumentGrid extends StatelessWidget {
+  const _DocumentGrid({
+    required this.filePaths,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final List<String> filePaths;
+  final VoidCallback onAdd;
+  final ValueChanged<int> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+
+    return Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.md,
+      children: [
+        for (var i = 0; i < filePaths.length; i++)
+          SizedBox(
+            width: 104,
+            height: 132,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: AppRadius.mdAll,
+                    child: Image.file(
+                      File(filePaths[i]),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: tokens.surfaceMuted,
+                        child: Icon(Icons.broken_image_outlined, color: tokens.textTertiary),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: Material(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onRemove(i),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.close_rounded, size: 16, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (filePaths.length < _maxDocuments)
+          SizedBox(
+            width: 104,
+            height: 132,
+            child: Material(
+              color: tokens.surfaceMuted,
+              borderRadius: AppRadius.mdAll,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onAdd,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    borderRadius: AppRadius.mdAll,
+                    border: Border.all(color: tokens.borderStrong),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_a_photo_outlined, size: 24, color: tokens.textSecondary),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text('Ajouter', style: context.texts.labelSmall),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

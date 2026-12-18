@@ -1,6 +1,6 @@
 import 'package:fpdart/fpdart.dart';
+
 import '../../../../core/constants/app_enums.dart';
-import '../../../../core/errors/exceptions.dart';
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/trip_entity.dart';
 import '../../domain/repositories/trip_repository.dart';
@@ -11,6 +11,14 @@ class TripRepositoryImpl implements TripRepository {
   final TripRemoteDatasource remoteDatasource;
 
   const TripRepositoryImpl(this.remoteDatasource);
+
+  Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
+    try {
+      return Right(await run());
+    } catch (error) {
+      return Left(Failure.from(error));
+    }
+  }
 
   @override
   Future<Either<Failure, TripEntity>> createTrip({
@@ -23,14 +31,16 @@ class TripRepositoryImpl implements TripRepository {
     required String departureTime,
     required double availableWeight,
     required double pricePerKg,
-    required String currency, // ✅ AJOUTÉ
+    required String currency,
     String? description,
     DateTime? requestDeadline,
     String? dropZone,
     List<String>? acceptedPackageTypes,
-  }) async {
-    try {
-      final tempModel = TripModel(
+  }) {
+    return _guard(() {
+      // `ownerId` n'est plus transmis : le serveur l'attribue à partir du
+      // token, ce qui empêche de créer un voyage au nom d'un autre membre.
+      final draft = TripModel(
         id: '',
         ownerId: ownerId,
         departureCountry: departureCountry,
@@ -41,21 +51,16 @@ class TripRepositoryImpl implements TripRepository {
         departureTime: departureTime,
         availableWeight: availableWeight,
         pricePerKg: pricePerKg,
-        currency: currency, // ✅ AJOUTÉ
+        currency: currency,
         description: description,
         requestDeadline: requestDeadline,
         dropZone: dropZone,
-        acceptedPackageTypes: acceptedPackageTypes ?? [],
+        acceptedPackageTypes: acceptedPackageTypes ?? const [],
         createdAt: DateTime.now(),
       );
 
-      final trip = await remoteDatasource.createTrip(tempModel.toCreateMap(), ownerId);
-      return Right(trip);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+      return remoteDatasource.createTrip(draft.toCreateMap());
+    });
   }
 
   @override
@@ -69,13 +74,13 @@ class TripRepositoryImpl implements TripRepository {
     String? departureTime,
     double? availableWeight,
     double? pricePerKg,
-    String? currency, // ✅ AJOUTÉ
+    String? currency,
     String? description,
     DateTime? requestDeadline,
     String? dropZone,
     List<String>? acceptedPackageTypes,
-  }) async {
-    try {
+  }) {
+    return _guard(() {
       final data = <String, dynamic>{};
       if (departureCountry != null) data['departureCountry'] = departureCountry;
       if (departureCity != null) data['departureCity'] = departureCity;
@@ -85,90 +90,49 @@ class TripRepositoryImpl implements TripRepository {
       if (departureTime != null) data['departureTime'] = departureTime;
       if (availableWeight != null) data['availableWeight'] = availableWeight;
       if (pricePerKg != null) data['pricePerKg'] = pricePerKg;
-      if (currency != null) data['currency'] = currency; // ✅ AJOUTÉ
+      if (currency != null) data['currency'] = currency;
       if (description != null) data['description'] = description;
       if (requestDeadline != null) data['requestDeadline'] = requestDeadline.toIso8601String();
       if (dropZone != null) data['dropZone'] = dropZone;
       if (acceptedPackageTypes != null) data['acceptedPackageTypes'] = acceptedPackageTypes;
 
-      final trip = await remoteDatasource.updateTrip(tripId, data);
-      return Right(trip);
-    } on AuthException catch (e) {
-      return Left(AuthFailure(e.message));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+      return remoteDatasource.updateTrip(tripId, data);
+    });
   }
 
   @override
   Future<Either<Failure, void>> updateTripStatus({
     required String tripId,
     required TripStatus status,
-  }) async {
-    try {
-      await remoteDatasource.updateTripStatus(tripId, status);
-      return const Right(null);
-    } on AuthException catch (e) {
-      return Left(AuthFailure(e.message));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  }) {
+    return _guard(() => remoteDatasource.updateTripStatus(tripId, status));
   }
 
   @override
-  Future<Either<Failure, void>> deleteTrip(String tripId) async {
-    try {
-      await remoteDatasource.deleteTrip(tripId);
-      return const Right(null);
-    } on AuthException catch (e) {
-      return Left(AuthFailure(e.message));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, void>> deleteTrip(String tripId) {
+    return _guard(() => remoteDatasource.deleteTrip(tripId));
   }
 
   @override
-  Future<Either<Failure, TripEntity>> getTripById(String tripId) async {
-    try {
-      final trip = await remoteDatasource.getTripById(tripId);
-      return Right(trip);
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(e.message));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, TripEntity>> getTripById(String tripId) {
+    return _guard(() => remoteDatasource.getTripById(tripId));
   }
 
   @override
-  Future<Either<Failure, List<TripEntity>>> getMyTrips(String ownerId) async {
-    try {
-      final trips = await remoteDatasource.getMyTrips(ownerId);
-      return Right(trips);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, List<TripEntity>>> getMyTrips(String ownerId) {
+    // Le serveur filtre sur l'utilisateur du token ; `ownerId` reste dans la
+    // signature pour ne pas casser les appelants.
+    return _guard(() => remoteDatasource.getMyTrips());
   }
 
   @override
-  Future<Either<Failure, List<TripEntity>>> getAvailableTrips({int limit = 20}) async {
-    try {
-      final trips = await remoteDatasource.getAvailableTrips(limit: limit);
-      return Right(trips);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  Future<Either<Failure, List<TripEntity>>> getUserTrips(String userId) {
+    return _guard(() => remoteDatasource.getUserTrips(userId));
+  }
+
+  @override
+  Future<Either<Failure, List<TripEntity>>> getAvailableTrips({int limit = 20}) {
+    return _guard(() => remoteDatasource.getAvailableTrips(limit: limit));
   }
 
   @override
@@ -178,20 +142,13 @@ class TripRepositoryImpl implements TripRepository {
     String? arrivalCountry,
     String? arrivalCity,
     DateTime? date,
-  }) async {
-    try {
-      final trips = await remoteDatasource.searchTrips(
-        departureCountry: departureCountry,
-        departureCity: departureCity,
-        arrivalCountry: arrivalCountry,
-        arrivalCity: arrivalCity,
-        date: date,
-      );
-      return Right(trips);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (_) {
-      return const Left(UnknownFailure());
-    }
+  }) {
+    return _guard(() => remoteDatasource.searchTrips(
+          departureCountry: departureCountry,
+          departureCity: departureCity,
+          arrivalCountry: arrivalCountry,
+          arrivalCity: arrivalCity,
+          date: date,
+        ));
   }
 }

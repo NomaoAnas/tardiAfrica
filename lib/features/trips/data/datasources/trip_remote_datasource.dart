@@ -1,16 +1,17 @@
-import 'package:appwrite/appwrite.dart';
+import 'package:flutter/foundation.dart';
+
 import '../../../../core/constants/app_enums.dart';
-import '../../../../core/errors/exceptions.dart';
-import '../../../../core/network/appwrite_client.dart';
+import '../../../../core/network/api_client.dart';
 import '../models/trip_model.dart';
 
 abstract class TripRemoteDatasource {
-  Future<TripModel> createTrip(Map<String, dynamic> data, String ownerId);
+  Future<TripModel> createTrip(Map<String, dynamic> data);
   Future<TripModel> updateTrip(String tripId, Map<String, dynamic> data);
   Future<void> updateTripStatus(String tripId, TripStatus status);
   Future<void> deleteTrip(String tripId);
   Future<TripModel> getTripById(String tripId);
-  Future<List<TripModel>> getMyTrips(String ownerId);
+  Future<List<TripModel>> getMyTrips();
+  Future<List<TripModel>> getUserTrips(String userId);
   Future<List<TripModel>> getAvailableTrips({int limit = 20});
   Future<List<TripModel>> searchTrips({
     String? departureCountry,
@@ -22,155 +23,73 @@ abstract class TripRemoteDatasource {
 }
 
 class TripRemoteDatasourceImpl implements TripRemoteDatasource {
-  final Databases databases;
+  final ApiClient _api;
 
-  const TripRemoteDatasourceImpl(this.databases);
+  const TripRemoteDatasourceImpl(this._api);
 
-  /// Convertit une liste de documents Appwrite en TripModel, en ignorant
-  /// silencieusement les documents corrompus/incomplets au lieu de faire
-  /// planter tout le feed. Les erreurs sont loguées en debug uniquement.
-  List<TripModel> _parseDocuments(List<dynamic> documents) {
-    final List<TripModel> trips = [];
-    for (final doc in documents) {
+  /// Convertit la liste renvoyée par l'API en `TripModel`, en ignorant les
+  /// entrées incomplètes plutôt que de faire échouer tout le feed.
+  List<TripModel> _parseList(Map<String, dynamic> json) {
+    final raw = (json['trips'] as List?) ?? const [];
+    final trips = <TripModel>[];
+
+    for (final item in raw) {
       try {
-        trips.add(TripModel.fromMap(doc.$id, doc.data));
+        trips.add(TripModel.fromJson(item as Map<String, dynamic>));
       } catch (e) {
-        // Document mal formé (champs manquants/corrompus) : on l'ignore
-        // plutôt que de faire échouer toute la liste.
-        // ignore: avoid_print
-        print('⚠️ Document trip ignoré (${doc.$id}) : $e');
+        debugPrint('Voyage ignoré (données invalides) : $e');
       }
     }
     return trips;
   }
 
-  @override
-  Future<TripModel> createTrip(Map<String, dynamic> data, String ownerId) async {
-    try {
-      // ✅ S'assurer que currency est présent avec une valeur par défaut
-      if (!data.containsKey('currency') || data['currency'] == null) {
-        data['currency'] = 'FCFA';
-      }
+  TripModel _parseOne(Map<String, dynamic> json) =>
+      TripModel.fromJson(json['trip'] as Map<String, dynamic>);
 
-      final doc = await databases.createDocument(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.tripsCollection,
-        documentId: ID.unique(),
-        data: data,
-        permissions: [
-          Permission.read(Role.any()),
-          Permission.update(Role.user(ownerId)),
-          Permission.delete(Role.user(ownerId)),
-        ],
-      );
-      return TripModel.fromMap(doc.$id, doc.data);
-    } on AppwriteException catch (e) {
-      throw ServerException(e.message ?? "Erreur lors de la création du voyage");
-    }
+  @override
+  Future<TripModel> createTrip(Map<String, dynamic> data) async {
+    // `ownerId` est déterminé par le serveur à partir du token : l'envoyer
+    // depuis le client n'aurait aucune valeur de sécurité.
+    final body = Map<String, dynamic>.from(data)..remove('ownerId');
+    body['currency'] ??= 'FCFA';
+
+    return _parseOne(await _api.post('/trips', body: body));
   }
 
   @override
   Future<TripModel> updateTrip(String tripId, Map<String, dynamic> data) async {
-    try {
-      final doc = await databases.updateDocument(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.tripsCollection,
-        documentId: tripId,
-        data: data,
-      );
-      return TripModel.fromMap(doc.$id, doc.data);
-    } on AppwriteException catch (e) {
-      if (e.code == 401) {
-        throw const AuthException("Vous n'êtes pas autorisé à modifier ce voyage");
-      }
-      throw ServerException(e.message ?? "Erreur lors de la mise à jour du voyage");
-    }
+    return _parseOne(await _api.patch('/trips/$tripId', body: data));
   }
 
   @override
   Future<void> updateTripStatus(String tripId, TripStatus status) async {
-    try {
-      await databases.updateDocument(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.tripsCollection,
-        documentId: tripId,
-        data: {'status': status.value},
-      );
-    } on AppwriteException catch (e) {
-      if (e.code == 401) {
-        throw const AuthException("Vous n'êtes pas autorisé à modifier ce voyage");
-      }
-      throw ServerException(e.message ?? "Erreur lors du changement de statut");
-    }
+    await _api.patch('/trips/$tripId/status', body: {'status': status.value});
   }
 
   @override
   Future<void> deleteTrip(String tripId) async {
-    try {
-      await databases.deleteDocument(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.tripsCollection,
-        documentId: tripId,
-      );
-    } on AppwriteException catch (e) {
-      if (e.code == 401) {
-        throw const AuthException("Vous n'êtes pas autorisé à supprimer ce voyage");
-      }
-      throw ServerException(e.message ?? "Erreur lors de la suppression du voyage");
-    }
+    await _api.delete('/trips/$tripId');
   }
 
   @override
   Future<TripModel> getTripById(String tripId) async {
-    try {
-      final doc = await databases.getDocument(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.tripsCollection,
-        documentId: tripId,
-      );
-      return TripModel.fromMap(doc.$id, doc.data);
-    } on AppwriteException catch (e) {
-      if (e.code == 404) throw const NotFoundException("Voyage introuvable");
-      throw ServerException(e.message ?? "Erreur lors du chargement du voyage");
-    } catch (e) {
-      // Document trouvé mais corrompu (champs manquants)
-      throw const NotFoundException("Ce voyage contient des données invalides");
-    }
+    return _parseOne(await _api.get('/trips/$tripId'));
   }
 
   @override
-  Future<List<TripModel>> getMyTrips(String ownerId) async {
-    try {
-      final result = await databases.listDocuments(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.tripsCollection,
-        queries: [
-          Query.equal('ownerId', ownerId),
-          Query.orderDesc('createdAt'),
-        ],
-      );
-      return _parseDocuments(result.documents);
-    } on AppwriteException catch (e) {
-      throw ServerException(e.message ?? "Erreur lors du chargement de vos voyages");
-    }
+  Future<List<TripModel>> getMyTrips() async {
+    return _parseList(await _api.get('/trips/mine'));
+  }
+
+  /// Voyages publics d'un autre membre (profil public).
+  @override
+  Future<List<TripModel>> getUserTrips(String userId) async {
+    return _parseList(await _api.get('/trips/user/$userId'));
   }
 
   @override
   Future<List<TripModel>> getAvailableTrips({int limit = 20}) async {
-    try {
-      final result = await databases.listDocuments(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.tripsCollection,
-        queries: [
-          Query.equal('status', TripStatus.active.value),
-          Query.orderAsc('departureDate'),
-          Query.limit(limit),
-        ],
-      );
-      return _parseDocuments(result.documents);
-    } on AppwriteException catch (e) {
-      throw ServerException(e.message ?? "Erreur lors du chargement des voyages disponibles");
-    }
+    return _parseList(await _api.get('/trips', query: {'limit': limit}));
   }
 
   @override
@@ -181,40 +100,23 @@ class TripRemoteDatasourceImpl implements TripRemoteDatasource {
     String? arrivalCity,
     DateTime? date,
   }) async {
-    try {
-      final queries = <String>[
-        Query.equal('status', TripStatus.active.value),
-        Query.orderAsc('departureDate'),
-        Query.limit(50),
-      ];
-
-      if (departureCountry != null && departureCountry.trim().isNotEmpty) {
-        queries.add(Query.equal('departureCountry', departureCountry.trim()));
-      }
-      if (departureCity != null && departureCity.trim().isNotEmpty) {
-        queries.add(Query.equal('departureCity', departureCity.trim()));
-      }
-      if (arrivalCountry != null && arrivalCountry.trim().isNotEmpty) {
-        queries.add(Query.equal('arrivalCountry', arrivalCountry.trim()));
-      }
-      if (arrivalCity != null && arrivalCity.trim().isNotEmpty) {
-        queries.add(Query.equal('arrivalCity', arrivalCity.trim()));
-      }
-      if (date != null) {
-        final startOfDay = DateTime(date.year, date.month, date.day);
-        final endOfDay = startOfDay.add(const Duration(days: 1));
-        queries.add(Query.greaterThanEqual('departureDate', startOfDay.toIso8601String()));
-        queries.add(Query.lessThan('departureDate', endOfDay.toIso8601String()));
-      }
-
-      final result = await databases.listDocuments(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.tripsCollection,
-        queries: queries,
-      );
-      return _parseDocuments(result.documents);
-    } on AppwriteException catch (e) {
-      throw ServerException(e.message ?? "Erreur lors de la recherche");
+    String? clean(String? value) {
+      final trimmed = value?.trim();
+      return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
     }
+
+    return _parseList(await _api.get('/trips/search', query: {
+      'departureCountry': clean(departureCountry),
+      'departureCity': clean(departureCity),
+      'arrivalCountry': clean(arrivalCountry),
+      'arrivalCity': clean(arrivalCity),
+      // Date seule (AAAA-MM-JJ) : le jour choisi ne doit pas glisser d'un
+      // fuseau horaire à l'autre entre l'appareil et le serveur.
+      'date': date == null
+          ? null
+          : '${date.year.toString().padLeft(4, '0')}-'
+              '${date.month.toString().padLeft(2, '0')}-'
+              '${date.day.toString().padLeft(2, '0')}',
+    }));
   }
 }

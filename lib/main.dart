@@ -1,12 +1,30 @@
 // lib/main.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'core/theme/app_theme.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
 import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
 import 'features/settings/presentation/providers/theme_provider.dart';
 
-void main() {
+const _locale = Locale('fr', 'FR');
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Les dates sont formatées en français partout dans l'app : sans ce
+  // chargement, `DateFormat('d MMM yyyy', 'fr_FR')` lève une exception.
+  await initializeDateFormatting(_locale.toString());
+
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+    ),
+  );
+
   runApp(const ProviderScope(child: TardiAfricaApp()));
 }
 
@@ -25,6 +43,26 @@ class TardiAfricaApp extends ConsumerWidget {
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
       routerConfig: router,
+      locale: _locale,
+      supportedLocales: const [_locale, Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, child) {
+        // Un réglage système de police extrême casse les mises en page denses
+        // (cartes de voyage, en-têtes) : on borne l'agrandissement sans le
+        // désactiver, pour rester lisible et accessible.
+        final scaler = MediaQuery.textScalerOf(context).clamp(
+          minScaleFactor: 0.9,
+          maxScaleFactor: 1.35,
+        );
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: scaler),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }

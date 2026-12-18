@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Configuration appliquee UNIQUEMENT aux builds de debug.
+
+    Elle autorise le HTTP en clair pour que l'application puisse joindre le
+    serveur Node lance sur le reseau local (http://192.168.x.x:4000), ce
+    qu'Android refuse par defaut depuis Android 9.
+
+    Le build release n'utilise pas ce fichier : il reste en HTTPS obligatoire.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

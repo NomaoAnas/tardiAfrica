@@ -21,6 +21,26 @@ class MessageEntity extends Equatable {
     required this.createdAt,
   });
 
+  MessageEntity markRead() => MessageEntity(
+        id: id,
+        conversationId: conversationId,
+        senderId: senderId,
+        content: content,
+        type: type,
+        isRead: true,
+        createdAt: createdAt,
+      );
+
   @override
   List<Object?> get props => [id, conversationId, senderId, content, type, isRead, createdAt];
+}
+
+/// Page de messages, du plus ancien au plus récent.
+class MessagePage {
+  final List<MessageEntity> messages;
+
+  /// Des messages plus anciens restent à charger.
+  final bool hasMore;
+
+  const MessagePage(this.messages, {this.hasMore = false});
 }

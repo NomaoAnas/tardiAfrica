@@ -1,0 +1,4 @@
+/// Enveloppe un handler async pour propager les rejets vers le middleware d'erreur.
+export const asyncHandler = (fn) => (req, res, next) => {
+  Promise.resolve(fn(req, res, next)).catch(next);
+};

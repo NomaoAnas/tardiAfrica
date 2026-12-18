@@ -8,7 +8,8 @@ class GetMessagesUsecase {
   final ChatRepository repository;
   const GetMessagesUsecase(this.repository);
 
-  Future<Either<Failure, List<MessageEntity>>> call(String conversationId) {
-    return repository.getMessages(conversationId);
+  /// Sans [before], la page la plus récente ; sinon les messages antérieurs.
+  Future<Either<Failure, MessagePage>> call(String conversationId, {DateTime? before}) {
+    return repository.getMessages(conversationId, before: before);
   }
 }
