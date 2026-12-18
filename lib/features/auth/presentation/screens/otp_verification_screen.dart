@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/demo/demo_mode.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../providers/auth_providers.dart';
 
@@ -234,7 +235,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Entrez le code reçu par email',
+                  kDemoMode ? 'Démo : le code est $kDemoOtp' : 'Entrez le code reçu par email',
                   style: textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),

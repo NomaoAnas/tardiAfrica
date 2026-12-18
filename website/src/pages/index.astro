@@ -1,0 +1,1161 @@
+---
+import Base from '../layouts/Base.astro';
+
+const corridors = [
+  ['Paris', 'Dakar'],
+  ['Londres', 'Accra'],
+  ['Montréal', 'Abidjan'],
+  ['Bruxelles', 'Kinshasa'],
+  ['Tunis', 'Niamey'],
+  ['Lyon', 'Casablanca'],
+  ['Madrid', 'Bamako'],
+  ['New York', 'Lagos'],
+  ['Genève', 'Yaoundé'],
+  ['Milan', 'Lomé'],
+];
+
+const tags = [
+  { from: 'PAR', fromCity: 'Paris', to: 'DKR', toCity: 'Dakar', date: 'Sam. 10:35', kg: '18 kg', price: '8 € / kg', name: 'Moussa T.', rot: -6 },
+  { from: 'LON', fromCity: 'Londres', to: 'ACC', toCity: 'Accra', date: 'Lun. 21:10', kg: '12 kg', price: '7 £ / kg', name: 'Kofi M.', rot: 4 },
+  { from: 'YUL', fromCity: 'Montréal', to: 'ABJ', toCity: 'Abidjan', date: 'Ven. 18:20', kg: '23 kg', price: '12 $ / kg', name: 'Chloé K.', rot: -2 },
+];
+
+const sendSteps = [
+  ['Cherchez un trajet', 'Indiquez le pays et la ville de départ et d\u2019arrivée. Vous voyez les voyageurs, leur date, les kilos libres et le prix au kilo.'],
+  ['Envoyez une demande', 'Précisez le poids, le contenu et le quartier de livraison. Le voyageur accepte ou refuse.'],
+  ['Organisez la remise', 'Discutez dans la messagerie, déposez le colis au point convenu et suivez la demande jusqu\u2019à la livraison.'],
+];
+
+const travelSteps = [
+  ['Publiez votre voyage', 'Date, heure, kilos disponibles, prix au kilo dans votre devise, types de colis acceptés et point de dépôt.'],
+  ['Choisissez vos colis', 'Les demandes arrivent sur votre voyage. Vous voyez le profil et la note de chaque expéditeur avant d\u2019accepter.'],
+  ['Voyagez rentabilisé', 'Vos kilos en trop paient une partie du billet, et vous rendez service à votre communauté.'],
+];
+
+const faq = [
+  [
+    'Qui fixe le prix ?',
+    'Le voyageur. Il choisit son prix au kilo et sa devise quand il publie son trajet (euro, franc CFA, dirham, naira, dollar canadien et bien d\u2019autres).',
+  ],
+  [
+    'Comment savoir à qui je confie mon colis ?',
+    'Chaque membre a un profil public avec sa note et ses avis. Les membres qui ont envoyé une pièce d\u2019identité (carte d\u2019identité, passeport ou permis) et qui ont été validés portent un badge « identité vérifiée ».',
+  ],
+  [
+    'Que peut-on envoyer ?',
+    'Chaque voyageur indique les types de colis qu\u2019il accepte : documents, vêtements, électronique, alimentation sèche… Les objets interdits en cabine ou en soute et par les douanes restent interdits.',
+  ],
+  [
+    'Sur quels téléphones ?',
+    'TardiAfrica est une application Android et iOS. Une démo est déjà disponible dans le navigateur, juste au-dessus.',
+  ],
+];
+---
+
+<Base>
+  <!-- ============ En-tête ============ -->
+  <header class="nav">
+    <div class="wrap nav__in">
+      <a href="/" class="brand" aria-label="TardiAfrica, accueil">
+        <img src="/logo.png" alt="" width="40" height="41" />
+        <span>Tardi<b>Africa</b></span>
+      </a>
+      <nav class="nav__links" aria-label="Navigation principale">
+        <a href="#comment">Comment ça marche</a>
+        <a href="#confiance">Confiance</a>
+        <a href="#demo">Démo</a>
+        <a href="#faq">Questions</a>
+      </nav>
+      <a href="#demo" class="btn btn--primary nav__cta">Essayer l'app</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ Hero ============ -->
+    <section class="hero">
+      <div class="wrap hero__grid">
+        <div class="hero__text">
+          <p class="eyebrow reveal">Transport collaboratif de colis</p>
+          <h1 class="hero__title reveal" style="--d:.08s">
+            Vos colis voyagent<br />avec <em>la diaspora</em>.
+          </h1>
+          <p class="hero__lead reveal" style="--d:.16s">
+            Des voyageurs ont des kilos libres dans leurs valises. Vous avez un colis pour Dakar, Accra
+            ou Abidjan. TardiAfrica vous met en relation, simplement et entre gens vérifiés.
+          </p>
+          <div class="hero__actions reveal" style="--d:.24s">
+            <a href="#demo" class="btn btn--primary">
+              Essayer la démo
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </a>
+            <a href="#comment" class="btn btn--ghost">Voir comment ça marche</a>
+          </div>
+          <ul class="hero__facts reveal" style="--d:.32s">
+            <li><b>70</b> pays</li>
+            <li><b>24</b> devises</li>
+            <li><b>1</b> messagerie intégrée</li>
+          </ul>
+        </div>
+
+        <div class="hero__visual" aria-hidden="true">
+          <svg class="arc" viewBox="0 0 560 560" fill="none">
+            <path id="flight" d="M40 470 C 120 180, 420 120, 530 70" stroke="#1d1611" stroke-width="2" stroke-dasharray="2 10" stroke-linecap="round" />
+            <circle cx="40" cy="470" r="7" fill="#de0c42" />
+            <circle cx="40" cy="470" r="16" stroke="#de0c42" stroke-width="2" class="pulse" />
+          </svg>
+          <div class="plane">
+            <svg viewBox="0 0 24 24"><path fill="#f9cb0a" stroke="#1d1611" stroke-width="1.1" stroke-linejoin="round" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" /></svg>
+          </div>
+
+          {
+            tags.map((t, i) => (
+              <article class={`tag tag--${i}`} style={`--r:${t.rot}deg; --i:${i}`}>
+                <span class="tag__hole" />
+                <div class="tag__route">
+                  <div>
+                    <span class="tag__code">{t.from}</span>
+                    <span class="tag__city">{t.fromCity}</span>
+                  </div>
+                  <svg viewBox="0 0 40 12" class="tag__line"><path d="M1 6h34M30 1l6 5-6 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                  <div class="tag__end">
+                    <span class="tag__code">{t.to}</span>
+                    <span class="tag__city">{t.toCity}</span>
+                  </div>
+                </div>
+                <dl class="tag__meta">
+                  <div><dt>Départ</dt><dd>{t.date}</dd></div>
+                  <div><dt>Libre</dt><dd>{t.kg}</dd></div>
+                  <div><dt>Prix</dt><dd>{t.price}</dd></div>
+                </dl>
+                <p class="tag__who"><span class="tag__dot" />{t.name} · identité vérifiée</p>
+              </article>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Bandeau des trajets ============ -->
+    <section class="ticker" aria-label="Exemples de trajets">
+      <div class="ticker__track">
+        {
+          [0, 1].map((n) => (
+            <ul aria-hidden={n === 1 ? 'true' : undefined}>
+              {corridors.map(([a, b]) => (
+                <li>
+                  {a} <span>✈</span> {b}
+                </li>
+              ))}
+            </ul>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- ============ Comment ça marche ============ -->
+    <section class="how" id="comment">
+      <div class="wrap">
+        <div class="how__head">
+          <p class="eyebrow reveal">Comment ça marche</p>
+          <h2 class="reveal" style="--d:.06s">Deux façons d'utiliser TardiAfrica.</h2>
+          <div class="switch reveal" style="--d:.12s" role="tablist" aria-label="Choisir un profil">
+            <button role="tab" aria-selected="true" aria-controls="p-send" id="t-send" data-tab="send">J'envoie un colis</button>
+            <button role="tab" aria-selected="false" aria-controls="p-travel" id="t-travel" data-tab="travel" tabindex="-1">Je voyage</button>
+            <span class="switch__pill" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <ol class="steps" id="p-send" role="tabpanel" aria-labelledby="t-send">
+          {
+            sendSteps.map(([title, text], i) => (
+              <li class="step reveal" style={`--d:${0.08 * i}s`}>
+                <span class="step__n">0{i + 1}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))
+          }
+        </ol>
+        <ol class="steps" id="p-travel" role="tabpanel" aria-labelledby="t-travel" hidden>
+          {
+            travelSteps.map(([title, text], i) => (
+              <li class="step">
+                <span class="step__n">0{i + 1}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============ Confiance ============ -->
+    <section class="trust" id="confiance">
+      <div class="wrap trust__grid">
+        <div class="trust__intro">
+          <p class="eyebrow eyebrow--sun reveal">Confiance</p>
+          <h2 class="reveal" style="--d:.06s">On confie un colis à quelqu'un, pas à une annonce.</h2>
+          <p class="reveal" style="--d:.12s">
+            Tout est pensé pour savoir à qui l'on parle avant de remettre quoi que ce soit.
+          </p>
+        </div>
+        <ul class="cards">
+          <li class="card reveal">
+            <span class="card__icon" style="--c:var(--sun)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
+            </span>
+            <h3>Identité vérifiée</h3>
+            <p>Carte d'identité, passeport ou permis : chaque demande est examinée avant d'accorder le badge.</p>
+          </li>
+          <li class="card reveal" style="--d:.08s">
+            <span class="card__icon" style="--c:var(--orange)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" /></svg>
+            </span>
+            <h3>Notes et profils publics</h3>
+            <p>Chaque membre a un identifiant public, une note moyenne et le nombre d'avis reçus.</p>
+          </li>
+          <li class="card reveal" style="--d:.16s">
+            <span class="card__icon" style="--c:var(--crimson)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg>
+            </span>
+            <h3>Messagerie en temps réel</h3>
+            <p>Expéditeur et voyageur se parlent directement dans l'application, avant et après la remise.</p>
+          </li>
+          <li class="card reveal" style="--d:.24s">
+            <span class="card__icon" style="--c:#7fd1ae">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 12l3 3 5-6" /></svg>
+            </span>
+            <h3>Le voyageur décide</h3>
+            <p>Il accepte ou refuse chaque demande, et fixe lui-même ses règles : types de colis, poids, date limite.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ Démo ============ -->
+    <section class="demo" id="demo">
+      <div class="wrap demo__grid">
+        <div class="demo__text">
+          <p class="eyebrow reveal">Démo en direct</p>
+          <h2 class="reveal" style="--d:.06s">L'application, ici, dans votre navigateur.</h2>
+          <p class="reveal" style="--d:.12s">
+            C'est la vraie application mobile, compilée pour le web, avec des voyageurs et des colis
+            fictifs. Rien n'est enregistré : rechargez la page et tout recommence.
+          </p>
+          <div class="creds reveal" style="--d:.18s">
+            <p class="creds__label">Compte de démonstration</p>
+            <p><span>Email</span><code>aminata@demo.tardiafrica.app</code></p>
+            <p><span>Mot de passe</span><code>tardi2026</code></p>
+          </div>
+          <a class="btn btn--ghost reveal" style="--d:.24s" href="/app/" target="_blank" rel="noopener">
+            Ouvrir en plein écran
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+          </a>
+        </div>
+
+        <div class="phone reveal" style="--d:.1s">
+          <div class="phone__screen" id="phone">
+            <div class="phone__poster">
+              <img src="/logo.png" alt="" width="96" height="98" />
+              <p>La démo se charge en quelques secondes.</p>
+              <button class="btn btn--primary" id="launch" type="button">Lancer la démo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section class="faq" id="faq">
+      <div class="wrap faq__grid">
+        <div>
+          <p class="eyebrow reveal">Questions</p>
+          <h2 class="reveal" style="--d:.06s">Ce qu'on nous demande le plus.</h2>
+        </div>
+        <div class="faq__list">
+          {
+            faq.map(([q, a], i) => (
+              <details class="reveal" style={`--d:${0.05 * i}s`}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Appel final ============ -->
+    <section class="final">
+      <div class="wrap final__in reveal">
+        <h2>Un voyage prévu ? Un colis qui attend ?</h2>
+        <p>TardiAfrica arrive bientôt sur Android et iOS. En attendant, la démo est ouverte à tous.</p>
+        <a href="#demo" class="btn btn--light">Essayer la démo</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__in">
+      <a href="/" class="brand brand--small">
+        <img src="/logo.png" alt="" width="28" height="29" />
+        <span>Tardi<b>Africa</b></span>
+      </a>
+      <p>© {new Date().getFullYear()} TardiAfrica. Transport collaboratif de colis.</p>
+    </div>
+  </footer>
+
+  <script>
+    // Onglets « J'envoie / Je voyage »
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.switch [role="tab"]'));
+    const switchEl = document.querySelector<HTMLElement>('.switch');
+    function select(tab: HTMLButtonElement) {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute('aria-controls')!);
+        if (panel) panel.hidden = !on;
+      }
+      switchEl?.setAttribute('data-active', tab.dataset.tab!);
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(t));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+          select(next);
+          next.focus();
+        }
+      });
+    });
+
+    // Démo : l'iframe ne se charge qu'à la demande (l'app pèse plusieurs Mo)
+    document.getElementById('launch')?.addEventListener('click', () => {
+      const screen = document.getElementById('phone');
+      if (!screen) return;
+      const frame = document.createElement('iframe');
+      frame.src = '/app/';
+      frame.title = 'Démo de l’application TardiAfrica';
+      frame.allow = 'clipboard-write';
+      screen.replaceChildren(frame);
+    });
+  </script>
+</Base>
+
+<style>
+  /* ---------- Navigation ---------- */
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--ivory) 82%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  }
+  .nav__in {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    height: 72px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    font-family: var(--display);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .brand b {
+    color: var(--crimson);
+    font-weight: 800;
+  }
+  .brand--small {
+    font-size: 18px;
+  }
+  .nav__links {
+    display: flex;
+    gap: 26px;
+    margin-left: auto;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .nav__links a {
+    text-decoration: none;
+    color: var(--ink-soft);
+    transition: color 0.2s;
+  }
+  .nav__links a:hover {
+    color: var(--ink);
+  }
+  .nav__cta {
+    padding: 11px 18px;
+    font-size: 15px;
+  }
+  @media (max-width: 860px) {
+    .nav__links {
+      display: none;
+    }
+    .nav__cta {
+      margin-left: auto;
+    }
+  }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    position: relative;
+    padding: 72px 0 90px;
+    overflow: hidden;
+  }
+  .hero::before {
+    /* motif tissé discret */
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 85% 30%, color-mix(in srgb, var(--sun) 32%, transparent), transparent 42%),
+      radial-gradient(circle at 70% 85%, color-mix(in srgb, var(--orange) 20%, transparent), transparent 40%);
+    pointer-events: none;
+  }
+  .hero__grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 40px;
+    align-items: center;
+  }
+  .hero__title {
+    margin-top: 18px;
+    font-size: clamp(48px, 7.4vw, 104px);
+    font-weight: 800;
+  }
+  .hero__title em {
+    font-style: normal;
+    color: var(--crimson);
+    position: relative;
+    white-space: nowrap;
+  }
+  .hero__title em::after {
+    content: '';
+    position: absolute;
+    left: 2%;
+    right: 2%;
+    bottom: 0.06em;
+    height: 0.16em;
+    background: var(--sun);
+    z-index: -1;
+    border-radius: 6px;
+    transform: rotate(-1.2deg);
+  }
+  .hero__lead {
+    margin-top: 26px;
+    max-width: 520px;
+    font-size: 19px;
+    color: var(--ink-soft);
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 34px;
+  }
+  .hero__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 26px;
+    list-style: none;
+    padding: 0;
+    margin: 40px 0 0;
+    font-size: 15px;
+    color: var(--ink-soft);
+  }
+  .hero__facts b {
+    font-family: var(--display);
+    font-size: 26px;
+    color: var(--ink);
+    margin-right: 4px;
+  }
+
+  .hero__visual {
+    position: relative;
+    height: 560px;
+  }
+  .arc {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .pulse {
+    transform-origin: 40px 470px;
+    animation: pulse 2.4s var(--ease) infinite;
+  }
+  @keyframes pulse {
+    from {
+      transform: scale(0.6);
+      opacity: 1;
+    }
+    to {
+      transform: scale(2.2);
+      opacity: 0;
+    }
+  }
+  .plane {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 34px;
+    height: 34px;
+    offset-path: path('M40 470 C 120 180, 420 120, 530 70');
+    offset-rotate: auto 90deg;
+    animation: fly 7s var(--ease) infinite;
+  }
+  .hero__visual {
+    /* le chemin du vol est en coordonnées 560×560 */
+    max-width: 560px;
+    justify-self: end;
+    width: 100%;
+  }
+  @keyframes fly {
+    0% {
+      offset-distance: 0%;
+      opacity: 0;
+    }
+    8% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      offset-distance: 100%;
+      opacity: 0;
+    }
+  }
+
+  .tag {
+    --r: 0deg;
+    position: absolute;
+    width: 300px;
+    padding: 20px 22px 18px 34px;
+    background: var(--white);
+    border-radius: 18px;
+    box-shadow:
+      0 1px 0 var(--line),
+      0 24px 50px -28px rgba(29, 22, 17, 0.5);
+    transform: rotate(var(--r));
+    animation: drop 0.9s var(--ease) both;
+    animation-delay: calc(0.35s + var(--i) * 0.14s);
+    transition: transform 0.4s var(--ease);
+  }
+  .tag:hover {
+    transform: rotate(0deg) translateY(-6px);
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(40px) rotate(calc(var(--r) * 3));
+    }
+    to {
+      opacity: 1;
+      transform: rotate(var(--r));
+    }
+  }
+  .tag::before {
+    /* bande perforée façon étiquette bagage */
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 14px;
+    border-radius: 18px 0 0 18px;
+    background: var(--orange);
+  }
+  .tag--1::before {
+    background: var(--crimson);
+  }
+  .tag--2::before {
+    background: var(--night-2);
+  }
+  .tag__hole {
+    position: absolute;
+    right: 18px;
+    top: 18px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ivory);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+  .tag--0 {
+    top: 30px;
+    left: 4%;
+  }
+  .tag--1 {
+    top: 200px;
+    right: 0;
+  }
+  .tag--2 {
+    top: 360px;
+    left: 12%;
+  }
+  .tag__route {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .tag__route > div {
+    display: flex;
+    flex-direction: column;
+  }
+  .tag__end {
+    text-align: right;
+  }
+  .tag__code {
+    font-family: var(--display);
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .tag__city {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .tag__line {
+    flex: 1;
+    color: var(--ink-soft);
+  }
+  .tag__meta {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 16px 0 12px;
+    padding-top: 12px;
+    border-top: 1.5px dashed var(--line);
+  }
+  .tag__meta dt {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .tag__meta dd {
+    margin: 0;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .tag__who {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .tag__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #2fa36b;
+  }
+
+  @media (max-width: 980px) {
+    .hero__grid {
+      grid-template-columns: 1fr;
+    }
+    .hero__visual {
+      justify-self: center;
+      height: 520px;
+    }
+  }
+  @media (max-width: 560px) {
+    .hero {
+      padding-top: 44px;
+    }
+    .hero__visual {
+      height: 500px;
+    }
+    .tag {
+      width: 270px;
+    }
+    .tag--0 {
+      left: 0;
+    }
+    .tag--2 {
+      left: 4%;
+    }
+  }
+
+  /* ---------- Bandeau ---------- */
+  .ticker {
+    background: var(--ink);
+    color: var(--ivory);
+    overflow: hidden;
+    padding: 18px 0;
+    transform: rotate(-1.2deg) scale(1.02);
+  }
+  .ticker__track {
+    display: flex;
+    width: max-content;
+    animation: slide 38s linear infinite;
+  }
+  .ticker ul {
+    display: flex;
+    gap: 48px;
+    padding: 0 24px;
+    margin: 0;
+    list-style: none;
+    font-family: var(--display);
+    font-size: 24px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  .ticker span {
+    color: var(--sun);
+    margin: 0 6px;
+  }
+  @keyframes slide {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  /* ---------- Comment ça marche ---------- */
+  .how {
+    padding: 130px 0 110px;
+  }
+  .how__head {
+    display: grid;
+    gap: 18px;
+    justify-items: start;
+  }
+  .how h2,
+  .trust h2,
+  .demo h2,
+  .faq h2 {
+    font-size: clamp(36px, 4.6vw, 60px);
+    max-width: 760px;
+  }
+  .switch {
+    position: relative;
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 14px;
+    padding: 5px;
+    border-radius: 999px;
+    background: var(--sand);
+  }
+  .switch button {
+    position: relative;
+    z-index: 1;
+    border: 0;
+    background: none;
+    padding: 12px 22px;
+    font: 600 15px var(--body);
+    color: var(--ink-soft);
+    cursor: pointer;
+    border-radius: 999px;
+    transition: color 0.3s;
+  }
+  .switch button[aria-selected='true'] {
+    color: var(--white);
+  }
+  .switch__pill {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 5px;
+    width: calc(50% - 5px);
+    border-radius: 999px;
+    background: var(--ink);
+    transition: transform 0.45s var(--ease);
+  }
+  .switch[data-active='travel'] .switch__pill {
+    transform: translateX(100%);
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 22px;
+    margin: 56px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: s;
+  }
+  .steps[hidden] {
+    display: none;
+  }
+  .steps:not([hidden]) .step {
+    animation: rise 0.6s var(--ease) both;
+  }
+  .steps:not([hidden]) .step:nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  .steps:not([hidden]) .step:nth-child(3) {
+    animation-delay: 0.16s;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+  .step {
+    position: relative;
+    padding: 30px 28px 32px;
+    border-radius: var(--radius);
+    background: var(--white);
+    border: 1px solid var(--line);
+  }
+  .step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 52px;
+    right: -22px;
+    width: 22px;
+    border-top: 2px dashed var(--ink);
+    opacity: 0.35;
+  }
+  .step__n {
+    font-family: var(--display);
+    font-size: 56px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--orange);
+  }
+  .step h3 {
+    margin: 18px 0 10px;
+    font-size: 24px;
+  }
+  .step p {
+    color: var(--ink-soft);
+  }
+  @media (max-width: 860px) {
+    .steps {
+      grid-template-columns: 1fr;
+    }
+    .step:not(:last-child)::after {
+      display: none;
+    }
+  }
+
+  /* ---------- Confiance ---------- */
+  .trust {
+    background: var(--night);
+    color: var(--ivory);
+    padding: 120px 0;
+    border-radius: 40px;
+    margin: 0 12px;
+  }
+  .eyebrow--sun {
+    color: var(--sun);
+  }
+  .trust__grid {
+    display: grid;
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: 60px;
+    align-items: start;
+  }
+  .trust__intro {
+    position: sticky;
+    top: 120px;
+    display: grid;
+    gap: 20px;
+  }
+  .trust__intro > p:last-child {
+    color: color-mix(in srgb, var(--ivory) 72%, transparent);
+    max-width: 420px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .card {
+    padding: 28px 26px;
+    border-radius: var(--radius);
+    background: var(--night-2);
+    border: 1px solid color-mix(in srgb, var(--ivory) 10%, transparent);
+  }
+  .card:nth-child(even) {
+    transform: translateY(40px);
+  }
+  .card:nth-child(even).reveal:not(.is-in) {
+    transform: translateY(66px);
+  }
+  .card__icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--c);
+    color: var(--ink);
+  }
+  .card__icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .card h3 {
+    margin: 20px 0 8px;
+    font-size: 22px;
+  }
+  .card p {
+    color: color-mix(in srgb, var(--ivory) 72%, transparent);
+    font-size: 16px;
+  }
+  @media (max-width: 920px) {
+    .trust__grid {
+      grid-template-columns: 1fr;
+    }
+    .trust__intro {
+      position: static;
+    }
+  }
+  @media (max-width: 560px) {
+    .trust {
+      margin: 0;
+      border-radius: 28px;
+      padding: 90px 0;
+    }
+    .cards {
+      grid-template-columns: 1fr;
+    }
+    .card:nth-child(even),
+    .card:nth-child(even).reveal:not(.is-in) {
+      transform: none;
+    }
+  }
+
+  /* ---------- Démo ---------- */
+  .demo {
+    padding: 140px 0 120px;
+  }
+  .demo__grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 70px;
+    align-items: center;
+  }
+  .demo__text {
+    display: grid;
+    gap: 22px;
+    justify-items: start;
+  }
+  .demo__text > p {
+    color: var(--ink-soft);
+    max-width: 520px;
+  }
+  .creds {
+    padding: 18px 22px;
+    border-radius: 16px;
+    background: var(--white);
+    border: 1.5px dashed var(--orange);
+    display: grid;
+    gap: 6px;
+    font-size: 15px;
+  }
+  .creds__label {
+    font-weight: 700;
+    font-family: var(--display);
+    font-size: 17px;
+  }
+  .creds span {
+    display: inline-block;
+    width: 120px;
+    color: var(--ink-soft);
+  }
+  .creds code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px;
+    background: var(--sand);
+    padding: 2px 8px;
+    border-radius: 6px;
+    word-break: break-all;
+  }
+  .phone {
+    width: 360px;
+    height: 740px;
+    padding: 12px;
+    border-radius: 54px;
+    background: var(--ink);
+    box-shadow:
+      0 0 0 2px #3b2f26,
+      0 50px 90px -40px rgba(29, 22, 17, 0.7);
+    position: relative;
+  }
+  .phone::before {
+    content: '';
+    position: absolute;
+    top: 22px;
+    left: 50%;
+    width: 96px;
+    height: 26px;
+    margin-left: -48px;
+    border-radius: 20px;
+    background: var(--ink);
+    z-index: 2;
+  }
+  .phone__screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 42px;
+    overflow: hidden;
+    background: var(--ivory);
+  }
+  .phone__screen :global(iframe) {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+  .phone__poster {
+    height: 100%;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 18px;
+    padding: 30px;
+    text-align: center;
+    background:
+      radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--sun) 35%, transparent), transparent 55%),
+      var(--ivory);
+  }
+  .phone__poster p {
+    color: var(--ink-soft);
+    font-size: 15px;
+    max-width: 220px;
+  }
+  @media (max-width: 920px) {
+    .demo__grid {
+      grid-template-columns: 1fr;
+    }
+    .phone {
+      justify-self: center;
+    }
+  }
+  @media (max-width: 420px) {
+    .phone {
+      width: calc(100vw - 32px);
+      height: 640px;
+    }
+  }
+
+  /* ---------- FAQ ---------- */
+  .faq {
+    padding: 40px 0 130px;
+  }
+  .faq__grid {
+    display: grid;
+    grid-template-columns: 0.8fr 1.2fr;
+    gap: 60px;
+  }
+  .faq__grid > div:first-child {
+    display: grid;
+    gap: 18px;
+    align-content: start;
+  }
+  .faq__list {
+    border-top: 1.5px solid var(--ink);
+  }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 24px 44px 24px 0;
+    position: relative;
+    font-family: var(--display);
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: '+';
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    translate: 0 -50%;
+    font-size: 30px;
+    font-weight: 400;
+    color: var(--crimson);
+    transition: rotate 0.3s var(--ease);
+  }
+  details[open] summary::after {
+    rotate: 45deg;
+  }
+  details p {
+    padding: 0 40px 26px 0;
+    color: var(--ink-soft);
+  }
+  @media (max-width: 860px) {
+    .faq__grid {
+      grid-template-columns: 1fr;
+      gap: 30px;
+    }
+  }
+
+  /* ---------- Appel final ---------- */
+  .final {
+    padding: 0 12px 24px;
+  }
+  .final__in {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    justify-items: center;
+    gap: 22px;
+    text-align: center;
+    padding: 100px 30px;
+    border-radius: 40px;
+    background: var(--crimson);
+    color: var(--white);
+    width: 100%;
+  }
+  .final__in::before {
+    content: '';
+    position: absolute;
+    inset: -40% -10% auto auto;
+    width: 520px;
+    height: 520px;
+    border-radius: 50%;
+    border: 2px dashed color-mix(in srgb, var(--sun) 70%, transparent);
+  }
+  .final h2 {
+    position: relative;
+    font-size: clamp(36px, 5.4vw, 72px);
+    max-width: 880px;
+  }
+  .final p {
+    position: relative;
+    max-width: 520px;
+    color: color-mix(in srgb, var(--white) 85%, transparent);
+  }
+
+  /* ---------- Pied de page ---------- */
+  .foot {
+    padding: 34px 0 44px;
+  }
+  .foot__in {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+</style>

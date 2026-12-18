@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Page introuvable · TardiAfrica">
+  <main class="nf wrap">
+    <p class="eyebrow">Erreur 404</p>
+    <h1>Ce colis s'est perdu en route.</h1>
+    <p>La page que vous cherchez n'existe pas ou a changé d'adresse.</p>
+    <a href="/" class="btn btn--primary">Retour à l'accueil</a>
+  </main>
+</Base>
+
+<style>
+  .nf {
+    min-height: 80vh;
+    display: grid;
+    place-content: center;
+    justify-items: start;
+    gap: 22px;
+  }
+  .nf h1 {
+    font-size: clamp(40px, 6vw, 80px);
+    max-width: 820px;
+  }
+  .nf > p:not(.eyebrow) {
+    color: var(--ink-soft);
+  }
+</style>

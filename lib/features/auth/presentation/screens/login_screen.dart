@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/demo/demo_mode.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
@@ -164,6 +165,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   textAlign: TextAlign.left,
                 ),
+                if (kDemoMode) ...[
+                  const SizedBox(height: 16),
+                  _DemoAccountCard(
+                    onUse: () => setState(() {
+                      _emailController.text = kDemoEmail;
+                      _passwordController.text = kDemoPassword;
+                    }),
+                  ),
+                ],
                 const SizedBox(height: 24),
                 // Champs de formulaire
                 Column(
@@ -332,6 +342,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Carte affichée seulement en mode démo, avec le compte de test.
+class _DemoAccountCard extends StatelessWidget {
+  const _DemoAccountCard({required this.onUse});
+  final VoidCallback onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: colorScheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.science_outlined, color: colorScheme.primary, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Compte de démonstration',
+                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text('$kDemoEmail\nMot de passe : $kDemoPassword',
+                    style: GoogleFonts.inter(fontSize: 12, color: colorScheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          TextButton(onPressed: onUse, child: const Text('Remplir')),
+        ],
       ),
     );
   }
