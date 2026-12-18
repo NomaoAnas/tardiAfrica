@@ -111,7 +111,7 @@ html {
 }
 
 /* Apparition douce au défilement */
-.reveal {
+.js .reveal {
   opacity: 0;
   transform: translateY(22px);
   transition:
@@ -119,13 +119,13 @@ html {
     transform 0.9s var(--ease) var(--d, 0s);
 }
 
-.reveal.is-in {
+.js .reveal.is-in {
   opacity: 1;
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
+  .js .reveal {
     opacity: 1;
     transform: none;
   }

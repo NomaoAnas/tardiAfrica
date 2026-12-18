@@ -54,5 +54,9 @@ flutter pub get
 flutter build web --release --dart-define=DEMO_MODE=true --base-href /mobile/
 rm -rf "$ROOT/website/dist/mobile"
 cp -R "$ROOT/build/web" "$ROOT/website/dist/mobile"
+# Le mode démo du mobile parle au faux serveur du site (window.TardiDemo).
+# Le script doit être chargé avant flutter_bootstrap.js.
+sed -i 's#</head>#  <script src="/mobile-demo.js"></script>\n</head>#' "$ROOT/website/dist/mobile/index.html"
+grep -q 'mobile-demo.js' "$ROOT/website/dist/mobile/index.html"
 
 echo "==> Terminé"

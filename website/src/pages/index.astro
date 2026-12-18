@@ -98,7 +98,7 @@ const icon = (name: string, size = 22) =>
         <aside class="pass reveal" style="--d:.3s" aria-label="Exemple de voyage publié">
           <div class="pass__top">
             <span class="pass__label">Départ samedi · 10:35</span>
-            <span class="pass__badge">{icon('shield', 14)} Vérifié</span>
+            <span class="pass__badge"><span set:html={icon('shield', 14)} /> Vérifié</span>
           </div>
           <div class="pass__route">
             <div><b>PAR</b><span>Paris</span></div>

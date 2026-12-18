@@ -1457,8 +1457,9 @@ button.list-row:hover {
   position: relative;
   overflow: hidden;
   border-radius: var(--r-xl);
-  min-height: 260px;
+  min-height: 280px;
   padding: clamp(22px, 4vw, 36px);
+  padding-bottom: calc(clamp(22px, 4vw, 36px) + 36px);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
