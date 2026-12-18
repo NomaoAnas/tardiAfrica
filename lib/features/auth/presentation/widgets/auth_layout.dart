@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/theme/app_photos.dart';
 
 /// Ossature commune aux écrans d'authentification.
 ///
@@ -22,6 +23,7 @@ class AuthLayout extends StatelessWidget {
 
   final String title;
   final String subtitle;
+
   /// Corps de l'écran (le formulaire).
   final Widget content;
   final Widget? footer;
@@ -53,7 +55,7 @@ class AuthLayout extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!showBack) ...[
-                    const _BrandMark(),
+                    const _PhotoHeader(),
                     const SizedBox(height: AppSpacing.xxxl),
                   ],
                   if (icon != null) ...[
@@ -90,58 +92,59 @@ class AuthLayout extends StatelessWidget {
   }
 }
 
-/// Logo + nom de l'application.
-class _BrandMark extends StatelessWidget {
-  const _BrandMark();
+/// Photo de Dakar avec la marque : la première image de l'app.
+class _PhotoHeader extends StatelessWidget {
+  const _PhotoHeader();
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          clipBehavior: Clip.antiAlias,
-          decoration: const BoxDecoration(
-            gradient: AppColors.brandGradient,
-            borderRadius: AppRadius.mdAll,
-          ),
-          child: Image.asset(
-            'assets/images/logo.png',
-            fit: BoxFit.cover,
-            // Le logo peut manquer sur une nouvelle installation : on retombe
-            // sur la marque dessinée plutôt que sur une icône d'erreur.
-            errorBuilder: (_, __, ___) => const Icon(
-              Icons.flight_takeoff_rounded,
-              size: 24,
-              color: Colors.white,
+    return ClipRRect(
+      borderRadius: AppRadius.xlAll,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 210),
+        child: Stack(
+          children: [
+            const Positioned.fill(child: PhotoBackground(photo: AppPhoto.dakar)),
+            const Positioned.fill(
+                child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00051A23), Color(0xD9051A23)],
+                ),
+              ),
+            )),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 96, AppSpacing.xl, AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: AppRadius.smAll,
+                        child: Image.asset('assets/images/logo.png', width: 28, height: 28),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        'TardiAfrica',
+                        style: context.texts.titleMedium?.copyWith(color: Colors.white),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Vos colis voyagent avec ceux qui partent.',
+                    style: context.texts.headlineSmall?.copyWith(color: Colors.white),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
-        const SizedBox(width: AppSpacing.md),
-        // Le bloc de texte doit ceder la place : sur un ecran etroit, ou avec
-        // une police agrandie, le sous-titre depassait la largeur disponible.
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'TardiAfrica',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.texts.titleLarge,
-              ),
-              Text(
-                'Transport collaboratif de colis',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.texts.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

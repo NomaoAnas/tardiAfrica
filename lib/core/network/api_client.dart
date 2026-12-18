@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../demo/demo_mode.dart';
 import '../errors/exceptions.dart';
 import 'api_config.dart';
 import 'token_storage.dart';
@@ -121,6 +122,12 @@ class ApiClient {
     Map<String, String> fields = const {},
     String method = 'POST',
   }) {
+    // Pas de fichiers dans la démo web : rien ne quitte le navigateur.
+    if (kDemoMode) {
+      return Future.error(
+        const ValidationException("L'envoi de fichiers n'est pas disponible dans la démo"),
+      );
+    }
     return _send(() async {
       final request = http.MultipartRequest(method, _uri(path))
         ..headers.addAll(await _headers(json: false))

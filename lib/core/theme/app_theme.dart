@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 import 'app_dimens.dart';
@@ -61,6 +60,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffoldBackground,
@@ -310,14 +310,15 @@ class AppTheme {
     );
   }
 
-  /// Deux familles : une grotesque légèrement condensée pour les titres,
-  /// une linéale très lisible pour le texte courant.
-  static TextTheme _textTheme(AppTokens tokens) {
-    final display = GoogleFonts.plusJakartaSansTextTheme();
-    final body = GoogleFonts.interTextTheme();
+  /// Une seule famille, Tardi Sans (dérivée de Mona Sans, voir
+  /// assets/fonts/OFL.txt), comme sur le site : des titres serrés et gras,
+  /// un texte courant ouvert. Embarquée dans l'app, elle s'affiche hors ligne.
+  static const String fontFamily = 'TardiSans';
 
+  static TextTheme _textTheme(AppTokens tokens) {
     TextStyle heading(double size, FontWeight weight, {double height = 1.2, double spacing = -0.4}) {
-      return display.headlineMedium!.copyWith(
+      return TextStyle(
+        fontFamily: fontFamily,
         fontSize: size,
         fontWeight: weight,
         height: height,
@@ -327,21 +328,25 @@ class AppTheme {
     }
 
     TextStyle text(double size, FontWeight weight, Color color, {double height = 1.45}) {
-      return body.bodyMedium!.copyWith(
+      return TextStyle(
+        fontFamily: fontFamily,
         fontSize: size,
         fontWeight: weight,
         height: height,
         color: color,
+        fontFeatures: const [FontFeature.tabularFigures()],
       );
     }
 
     return TextTheme(
-      displaySmall: heading(34, FontWeight.w800, height: 1.15, spacing: -0.8),
-      headlineLarge: heading(28, FontWeight.w800, height: 1.18, spacing: -0.6),
-      headlineMedium: heading(24, FontWeight.w700),
-      headlineSmall: heading(20, FontWeight.w700),
-      titleLarge: heading(18, FontWeight.w700, height: 1.3, spacing: -0.2),
-      titleMedium: heading(16, FontWeight.w700, height: 1.3, spacing: -0.1),
+      displayLarge: heading(52, FontWeight.w800, height: 1.0, spacing: -2.0),
+      displayMedium: heading(42, FontWeight.w800, height: 1.02, spacing: -1.6),
+      displaySmall: heading(34, FontWeight.w800, height: 1.06, spacing: -1.2),
+      headlineLarge: heading(28, FontWeight.w800, height: 1.12, spacing: -0.9),
+      headlineMedium: heading(24, FontWeight.w700, height: 1.15, spacing: -0.7),
+      headlineSmall: heading(20, FontWeight.w700, height: 1.2, spacing: -0.45),
+      titleLarge: heading(18, FontWeight.w700, height: 1.25, spacing: -0.3),
+      titleMedium: heading(16, FontWeight.w600, height: 1.3, spacing: -0.15),
       titleSmall: text(14, FontWeight.w600, tokens.textPrimary, height: 1.3),
       bodyLarge: text(16, FontWeight.w400, tokens.textPrimary),
       bodyMedium: text(14, FontWeight.w400, tokens.textSecondary),

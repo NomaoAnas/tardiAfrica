@@ -1,12 +1,14 @@
 // lib/features/home/presentation/screens/home_screen.dart
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/theme/app_photos.dart';
 import '../../../../core/widgets/app_avatar.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_skeleton.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
@@ -49,148 +51,129 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final tripsAsync = ref.watch(availableTripsProvider);
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          onRefresh: () async => ref.invalidate(availableTripsProvider),
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                    AppSpacing.lg,
-                    0,
-                  ),
-                  child: _Header(
-                    isAuthenticated: isAuthenticated,
-                    fullName: profile?.fullName,
-                    avatarUrl: profile?.avatarUrl,
-                  ),
+      body: RefreshIndicator(
+        onRefresh: () async => ref.invalidate(availableTripsProvider),
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: _Hero(
+                isAuthenticated: isAuthenticated,
+                fullName: profile?.fullName,
+                avatarUrl: profile?.avatarUrl,
+                onSearch: () => context.push('/search'),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                  AppSpacing.lg,
+                  0,
+                ),
+                child: _QuickActions(
+                  isAuthenticated: isAuthenticated,
+                  onAction: _requireAuth,
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.xxl,
-                    AppSpacing.lg,
-                    0,
-                  ),
-                  child: _SearchTrigger(onTap: () => context.push('/search')),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.xxl,
+                  AppSpacing.lg,
+                  0,
+                ),
+                child: _TravelerBanner(
+                  onPressed: () => _requireAuth('/create-trip'),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    0,
-                  ),
-                  child: _QuickActions(
-                    isAuthenticated: isAuthenticated,
-                    onAction: _requireAuth,
-                  ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: SectionHeader(
+                  title: 'Prochains départs',
+                  subtitle: 'Des voyageurs avec de la place dans leur valise',
+                  actionLabel: isAuthenticated ? 'Mes voyages' : null,
+                  onAction: isAuthenticated ? () => context.push('/my-trips') : null,
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.xxl,
-                    AppSpacing.lg,
-                    0,
-                  ),
-                  child: _TravelerBanner(
-                    onPressed: () => _requireAuth('/create-trip'),
-                  ),
+            ),
+            tripsAsync.when(
+              loading: () => const TripListSkeletonSliver(
+                count: 3,
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.xxl,
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                  child: SectionHeader(
-                    title: 'Voyages disponibles',
-                    subtitle: 'Les prochains départs proposés par la communauté',
-                    actionLabel: isAuthenticated ? 'Mes voyages' : null,
-                    onAction: isAuthenticated ? () => context.push('/my-trips') : null,
-                  ),
+              error: (error, _) => SliverToBoxAdapter(
+                child: ErrorStateView(
+                  compact: true,
+                  message: 'Les voyages n\'ont pas pu être chargés.',
+                  onRetry: () => ref.invalidate(availableTripsProvider),
                 ),
               ),
-              tripsAsync.when(
-                loading: () => const TripListSkeletonSliver(
-                  count: 3,
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    0,
-                    AppSpacing.lg,
-                    AppSpacing.xxl,
-                  ),
-                ),
-                error: (error, _) => SliverToBoxAdapter(
-                  child: ErrorStateView(
-                    compact: true,
-                    message: 'Les voyages n\'ont pas pu être chargés.',
-                    onRetry: () => ref.invalidate(availableTripsProvider),
-                  ),
-                ),
-                data: (trips) {
-                  if (trips.isEmpty) {
-                    return SliverToBoxAdapter(
-                      child: EmptyStateView(
-                        compact: true,
-                        icon: Icons.travel_explore_rounded,
-                        title: 'Aucun voyage pour le moment',
-                        message: 'Soyez le premier à proposer un trajet — '
-                            'votre espace bagage intéresse déjà quelqu\'un.',
-                        actionLabel: 'Publier un voyage',
-                        onAction: () => _requireAuth('/create-trip'),
-                      ),
-                    );
-                  }
-
-                  return SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      0,
-                      AppSpacing.lg,
-                      AppSpacing.xxxl,
-                    ),
-                    sliver: SliverList.separated(
-                      itemCount: trips.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-                      itemBuilder: (context, index) {
-                        final trip = trips[index];
-                        return TripCard(
-                          trip: trip,
-                          onTap: () => context.push('/trip/${trip.id}'),
-                        );
-                      },
+              data: (trips) {
+                if (trips.isEmpty) {
+                  return SliverToBoxAdapter(
+                    child: EmptyStateView(
+                      compact: true,
+                      icon: Icons.travel_explore_rounded,
+                      title: 'Aucun voyage pour le moment',
+                      message: 'Soyez le premier à proposer un trajet — '
+                          'votre espace bagage intéresse déjà quelqu\'un.',
+                      actionLabel: 'Publier un voyage',
+                      onAction: () => _requireAuth('/create-trip'),
                     ),
                   );
-                },
-              ),
-            ],
-          ),
+                }
+
+                return SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.xxxl,
+                  ),
+                  sliver: SliverList.separated(
+                    itemCount: trips.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+                    itemBuilder: (context, index) {
+                      final trip = trips[index];
+                      return TripCard(
+                        trip: trip,
+                        onTap: () => context.push('/trip/${trip.id}'),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// En-tête : salutation pour un membre connecté, invitation à s'inscrire sinon.
-class _Header extends StatelessWidget {
-  const _Header({
+/// Ouverture en photo : salutation et recherche, comme l'accueil du site.
+class _Hero extends StatelessWidget {
+  const _Hero({
     required this.isAuthenticated,
     required this.fullName,
     required this.avatarUrl,
+    required this.onSearch,
   });
 
   final bool isAuthenticated;
   final String? fullName;
   final String? avatarUrl;
+  final VoidCallback onSearch;
 
   String get _firstName {
     final name = fullName?.trim();
@@ -200,92 +183,137 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isAuthenticated && _firstName.isNotEmpty
-                    ? 'Bonjour $_firstName'
-                    : 'Bienvenue sur TardiAfrica',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.texts.headlineSmall,
+    final top = MediaQuery.paddingOf(context).top;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: 330 + top),
+      child: Stack(
+        children: [
+          const Positioned.fill(child: PhotoBackground(photo: AppPhoto.lagos, width: 1600)),
+          const Positioned.fill(
+              child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x99051A23), Color(0x1A051A23), Color(0xE6051A23)],
+                stops: [0, 0.38, 1],
               ),
-              const SizedBox(height: 2),
-              Text(
-                'Vos colis voyagent avec ceux qui partent',
-                style: context.texts.bodySmall,
-              ),
-            ],
+            ),
+          )),
+          Padding(
+            padding: EdgeInsets.fromLTRB(AppSpacing.lg, top + AppSpacing.sm, AppSpacing.sm, AppSpacing.xl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: AppRadius.smAll,
+                      child: Image.asset('assets/images/logo.png', width: 30, height: 30),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'TardiAfrica',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.texts.titleMedium?.copyWith(color: Colors.white),
+                      ),
+                    ),
+                    if (isAuthenticated) ...[
+                      const IconTheme(
+                        data: IconThemeData(color: Colors.white),
+                        child: NotificationBell(),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
+                        child: AppAvatar(
+                          name: fullName ?? '',
+                          imageUrl: avatarUrl,
+                          size: 36,
+                          onTap: () => context.push('/profile'),
+                        ),
+                      ),
+                    ] else
+                      TextButton(
+                        onPressed: () => context.push('/login'),
+                        style: TextButton.styleFrom(foregroundColor: Colors.white),
+                        child: const Text('Connexion'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 120),
+                Text(
+                  isAuthenticated && _firstName.isNotEmpty ? 'Bonjour $_firstName.' : 'Vos colis voyagent.',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.texts.displaySmall?.copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: Text(
+                    'Où part votre prochain colis ?',
+                    style: context.texts.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.82)),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: _GlassSearch(onTap: onSearch),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        if (isAuthenticated) ...[
-          const NotificationBell(),
-          const SizedBox(width: AppSpacing.xs),
         ],
-        if (isAuthenticated)
-          AppAvatar(
-            name: fullName ?? '',
-            imageUrl: avatarUrl,
-            size: 44,
-            onTap: () => context.push('/profile'),
-          )
-        else
-          AppButton(
-            label: 'Connexion',
-            size: AppButtonSize.small,
-            expanded: false,
-            onPressed: () => context.push('/login'),
-          ),
-      ],
+      ),
     );
   }
 }
 
-/// Faux champ de recherche : appuyer ouvre l'écran de recherche complet, avec
-/// ses filtres, plutôt que de dupliquer la saisie ici.
-class _SearchTrigger extends StatelessWidget {
-  const _SearchTrigger({required this.onTap});
+/// Champ de recherche en verre dépoli, posé sur la photo. Appuyer ouvre
+/// l'écran de recherche complet, avec ses filtres.
+class _GlassSearch extends StatelessWidget {
+  const _GlassSearch({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.tokens;
-
-    return Material(
-      color: tokens.surfaceMuted,
+    return ClipRRect(
       borderRadius: AppRadius.mdAll,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.mdAll,
-            border: Border.all(color: tokens.border),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.lg,
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.search_rounded, size: 20, color: tokens.textSecondary),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    'Départ, destination, date…',
-                    style: context.texts.bodyMedium?.copyWith(color: tokens.textTertiary),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.16),
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              height: 54,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              decoration: BoxDecoration(
+                borderRadius: AppRadius.mdAll,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.search_rounded, size: 20, color: Colors.white),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      'Départ, destination, date',
+                      style: context.texts.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+                    ),
                   ),
-                ),
-                Icon(Icons.tune_rounded, size: 18, color: tokens.textSecondary),
-              ],
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: const BoxDecoration(color: AppColors.brand500, shape: BoxShape.circle),
+                    child: const Icon(Icons.arrow_forward_rounded, size: 18, color: Colors.white),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -340,27 +368,35 @@ class _QuickAction extends StatelessWidget {
 
     return Material(
       color: tokens.surfaceRaised,
-      borderRadius: AppRadius.mdAll,
+      borderRadius: AppRadius.lgAll,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Ink(
           decoration: BoxDecoration(
-            borderRadius: AppRadius.mdAll,
+            borderRadius: AppRadius.lgAll,
             border: Border.all(color: tokens.border),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
             child: Column(
               children: [
-                Icon(icon, size: 22, color: context.colors.primary),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: context.colors.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 20, color: context.colors.primary),
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: context.texts.labelSmall?.copyWith(color: tokens.textSecondary),
+                  style: context.texts.labelMedium?.copyWith(color: tokens.textPrimary),
                 ),
               ],
             ),
@@ -371,7 +407,7 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
-/// Bandeau d'incitation destiné aux voyageurs.
+/// Bandeau d'incitation destiné aux voyageurs, sur la photo de la valise.
 class _TravelerBanner extends StatelessWidget {
   const _TravelerBanner({required this.onPressed});
 
@@ -379,51 +415,50 @@ class _TravelerBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: const BoxDecoration(
-        gradient: AppColors.inkGradient,
-        borderRadius: AppRadius.lgAll,
-      ),
-      child: Stack(
-        children: [
-          // Illustration discrète, volontairement rognée par le bord de la
-          // carte : elle habille sans concurrencer le texte.
-          Positioned(
-            right: -14,
-            bottom: -18,
-            child: Icon(
-              Icons.luggage_rounded,
-              size: 116,
-              color: Colors.white.withValues(alpha: 0.10),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Vous voyagez bientôt ?',
-                  style: context.texts.titleMedium?.copyWith(color: Colors.white),
+    return ClipRRect(
+      borderRadius: AppRadius.xlAll,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 210),
+        child: Stack(
+          children: [
+            const Positioned.fill(child: PhotoBackground(photo: AppPhoto.packing)),
+            const Positioned.fill(
+                child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Color(0xE6051A23), Color(0x33051A23)],
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                SizedBox(
-                  width: 240,
-                  child: Text(
-                    'Proposez les kilos libres de votre bagage et rentabilisez votre trajet.',
-                    style: context.texts.bodySmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.82),
-                      height: 1.45,
+              ),
+            )),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'JE VOYAGE',
+                    style: context.texts.labelSmall?.copyWith(
+                      color: AppColors.brand300,
+                      letterSpacing: 1.2,
                     ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _BannerButton(onPressed: onPressed),
-              ],
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    width: 230,
+                    child: Text(
+                      'Vos kilos libres paient une partie du billet.',
+                      style: context.texts.headlineSmall?.copyWith(color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxl),
+                  _BannerButton(onPressed: onPressed),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

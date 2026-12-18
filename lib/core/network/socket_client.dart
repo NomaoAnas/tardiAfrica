@@ -1,6 +1,11 @@
 import 'dart:async';
 
+import 'dart:convert';
+
 import 'package:socket_io_client/socket_io_client.dart' as io;
+
+import '../demo/demo_bridge.dart';
+import '../demo/demo_mode.dart';
 
 import 'api_config.dart';
 import 'token_storage.dart';
@@ -53,11 +58,35 @@ class SocketClient {
   /// manquer pendant la coupure.
   Stream<void> get reconnects => _reconnects.stream;
 
-  bool get isConnected => _socket?.connected ?? false;
+  bool get isConnected => kDemoMode ? _demoWired : (_socket?.connected ?? false);
+
+  /// En mode démo, les évènements viennent du serveur de démonstration du
+  /// navigateur, branché une seule fois.
+  bool _demoWired = false;
+
+  void _wireDemo() {
+    if (_demoWired) return;
+    _demoWired = true;
+    void pipe(String event, StreamController<Map<String, dynamic>> controller) {
+      DemoBridge.on(event, (json) {
+        final data = jsonDecode(json);
+        if (data is Map) controller.add(Map<String, dynamic>.from(data));
+      });
+    }
+
+    pipe('message:new', _messages);
+    pipe('message:read', _readReceipts);
+    pipe('typing', _typing);
+    pipe('conversation:updated', _conversationUpdates);
+    pipe('notification:new', _notifications);
+    pipe('notification:read', _notificationReads);
+  }
 
   /// Ouvre la connexion si nécessaire. Sans token, on ne tente rien : le
   /// serveur refuserait la poignée de main.
   Future<void> connect() async {
+    if (kDemoMode) return _wireDemo();
+
     final token = await TokenStorage.read();
     if (token == null) return;
 
@@ -124,6 +153,10 @@ class SocketClient {
 
   /// Signale à l'interlocuteur que l'on est en train d'écrire.
   void sendTyping(String conversationId, {required bool isTyping}) {
+    if (kDemoMode) {
+      DemoBridge.emit('typing', jsonEncode({'conversationId': conversationId, 'isTyping': isTyping}));
+      return;
+    }
     if (!isConnected) return;
     _socket!.emit('typing', {'conversationId': conversationId, 'isTyping': isTyping});
   }

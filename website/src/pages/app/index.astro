@@ -1,0 +1,22 @@
+---
+import '../../styles/tokens.css';
+import App from '../../app/App';
+---
+
+<!doctype html>
+<html lang="fr" data-theme="auto">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>TardiAfrica</title>
+    <meta name="description" content="Envoie un colis avec un voyageur vérifié, ou rentabilise les kilos libres de ta valise." />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#faf9f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e0f10" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body class="app">
+    <App client:only="react" />
+  </body>
+</html>

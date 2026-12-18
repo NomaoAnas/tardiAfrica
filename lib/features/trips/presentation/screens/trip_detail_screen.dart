@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/theme/app_photos.dart';
+import '../../../../core/widgets/route_line.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -133,8 +135,8 @@ class _TripHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverAppBar(
       pinned: true,
-      expandedHeight: 196,
-      backgroundColor: AppColors.ink700,
+      expandedHeight: 280,
+      backgroundColor: AppColors.ink800,
       foregroundColor: Colors.white,
       systemOverlayStyle: SystemUiOverlayStyle.light,
       title: Text(
@@ -144,82 +146,53 @@ class _TripHeader extends StatelessWidget {
       ),
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.parallax,
-        background: Container(
-          decoration: const BoxDecoration(gradient: AppColors.inkGradient),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.huge,
-                AppSpacing.lg,
-                AppSpacing.xl,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(child: _HeaderPlace(city: trip.departureCity, country: trip.departureCountry)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                        child: Icon(
-                          Icons.flight_takeoff_rounded,
-                          color: Colors.white.withValues(alpha: 0.75),
-                        ),
-                      ),
-                      Expanded(
-                        child: _HeaderPlace(
-                          city: trip.arrivalCity,
-                          country: trip.arrivalCountry,
-                          alignEnd: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  StatusPill.trip(context, trip.status, compact: true),
-                ],
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Photo de la ville d'arrivée quand on en a une, sinon l'encre.
+            if (AppPhoto.forCity(trip.arrivalCity) case final photo?)
+              PhotoBackground(photo: photo, width: 1600)
+            else
+              const DecoratedBox(decoration: BoxDecoration(gradient: AppColors.inkGradient)),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x80051A23), Color(0x1A051A23), Color(0xE0051A23)],
+                  stops: [0, 0.4, 1],
+                ),
               ),
             ),
-          ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.huge,
+                  AppSpacing.xl,
+                  AppSpacing.xl,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    StatusPill.trip(context, trip.status, compact: true),
+                    const SizedBox(height: AppSpacing.lg),
+                    RouteLine(
+                      fromCity: trip.departureCity,
+                      toCity: trip.arrivalCity,
+                      fromCaption: '${trip.departureCity}, ${trip.departureCountry}',
+                      toCaption: '${trip.arrivalCity}, ${trip.arrivalCountry}',
+                      size: 44,
+                      light: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-    );
-  }
-}
-
-class _HeaderPlace extends StatelessWidget {
-  const _HeaderPlace({required this.city, required this.country, this.alignEnd = false});
-
-  final String city;
-  final String country;
-  final bool alignEnd;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      children: [
-        Text(
-          city,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: alignEnd ? TextAlign.end : TextAlign.start,
-          style: context.texts.headlineSmall?.copyWith(color: Colors.white),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          country,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: alignEnd ? TextAlign.end : TextAlign.start,
-          style: context.texts.bodySmall?.copyWith(
-            color: Colors.white.withValues(alpha: 0.75),
-          ),
-        ),
-      ],
     );
   }
 }

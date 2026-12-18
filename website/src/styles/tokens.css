@@ -1,0 +1,176 @@
+/*
+  Jetons de design TardiAfrica, partagés par le site et l'appli web.
+  Ils reprennent la palette de l'application mobile (lib/core/theme/app_colors.dart) :
+  une terracotta pour la marque et l'action, un bleu profond pour l'ancrage,
+  des neutres légèrement réchauffés. La couleur reste rare : l'orange ne sert
+  qu'à l'action principale d'un écran, tout le reste vit en neutres.
+*/
+
+@import '@fontsource-variable/mona-sans/standard.css';
+
+:root {
+  --brand-50: #fff3ed;
+  --brand-100: #ffe1d0;
+  --brand-200: #ffc3a5;
+  --brand-300: #fb9e75;
+  --brand-400: #f37b4c;
+  --brand-500: #e2622c;
+  --brand-600: #c44d1d;
+  --brand-700: #9c3c17;
+  --brand-800: #7a3015;
+
+  --ink-50: #ecf3f6;
+  --ink-100: #cfe0e7;
+  --ink-200: #9fc0ce;
+  --ink-300: #6295aa;
+  --ink-400: #316f8a;
+  --ink-500: #17536d;
+  --ink-600: #104256;
+  --ink-700: #0c3444;
+  --ink-800: #082633;
+  --ink-900: #051a23;
+
+  /* Surfaces, du fond vers l'avant */
+  --bg: #faf9f7;
+  --bg-2: #f4f2ef;
+  --surface: #ffffff;
+  --surface-2: #f8f7f5;
+  --sunken: #efece8;
+
+  /* Texte : une seule couleur, trois intensités */
+  --label: #1a1917;
+  --label-2: rgb(26 25 23 / 0.66);
+  --label-3: rgb(26 25 23 / 0.44);
+  --label-4: rgb(26 25 23 / 0.26);
+  --sep: rgb(26 25 23 / 0.09);
+  --sep-strong: rgb(26 25 23 / 0.16);
+
+  --accent: var(--brand-500);
+  --accent-hover: var(--brand-600);
+  --accent-ink: var(--brand-600); /* texte orange sur fond clair : 4,9:1 */
+  --accent-soft: var(--brand-50);
+  --anchor: var(--ink-500);
+  --anchor-soft: var(--ink-50);
+  --night: var(--ink-900);
+  --night-2: var(--ink-800);
+
+  --success: #1b8a5a;
+  --success-soft: #e4f5ec;
+  --warning: #9a6500;
+  --warning-soft: #fff3d6;
+  --danger: #c93b3b;
+  --danger-soft: #fce9e9;
+
+  --font: 'Mona Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 30px;
+
+  --shadow-1: 0 1px 2px rgb(16 24 32 / 0.04), 0 1px 1px rgb(16 24 32 / 0.03);
+  --shadow-2: 0 1px 2px rgb(16 24 32 / 0.04), 0 8px 24px -8px rgb(16 24 32 / 0.12);
+  --shadow-3: 0 2px 6px rgb(16 24 32 / 0.06), 0 24px 60px -20px rgb(16 24 32 / 0.28);
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+    --bg: #0e0f10;
+    --bg-2: #151618;
+    --surface: #18191b;
+    --surface-2: #1e1f22;
+    --sunken: #101112;
+    --label: #f3f1ee;
+    --label-2: rgb(243 241 238 / 0.7);
+    --label-3: rgb(243 241 238 / 0.46);
+    --label-4: rgb(243 241 238 / 0.26);
+    --sep: rgb(243 241 238 / 0.09);
+    --sep-strong: rgb(243 241 238 / 0.16);
+    --accent-ink: var(--brand-300);
+    --accent-soft: rgb(226 98 44 / 0.14);
+    --anchor: var(--ink-200);
+    --anchor-soft: rgb(98 149 170 / 0.16);
+    --success: #6fd9a8;
+    --success-soft: rgb(111 217 168 / 0.12);
+    --warning: #f5c453;
+    --warning-soft: rgb(245 196 83 / 0.12);
+    --danger: #f08a8a;
+    --danger-soft: rgb(240 138 138 / 0.12);
+    --shadow-1: 0 0 0 1px rgb(255 255 255 / 0.04);
+    --shadow-2: 0 0 0 1px rgb(255 255 255 / 0.05), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+    --shadow-3: 0 0 0 1px rgb(255 255 255 / 0.06), 0 30px 70px -20px rgb(0 0 0 / 0.7);
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--label);
+  background: var(--bg);
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--anchor);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

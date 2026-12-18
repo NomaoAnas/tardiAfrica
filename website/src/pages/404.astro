@@ -1,0 +1,79 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Page introuvable · TardiAfrica">
+  <main class="lost">
+    <img src="/photos/tunis-1600.jpg" alt="" />
+    <div class="wrap lost__in">
+      <p class="lost__code">404 <span>· ce trajet n’existe pas</span></p>
+      <h1 class="h2">Cette page a pris un autre vol.</h1>
+      <p class="lead">L’adresse a peut-être changé. Revenez à l’accueil ou ouvrez directement l’application.</p>
+      <div class="lost__cta">
+        <a href="/" class="btn btn--primary">Retour à l’accueil</a>
+        <a href="/app/" class="btn btn--glass">Ouvrir l’app</a>
+      </div>
+    </div>
+  </main>
+</Base>
+
+<style>
+  .lost {
+    position: relative;
+    min-height: 100svh;
+    display: flex;
+    align-items: center;
+    color: #fff;
+    background: var(--night);
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .lost > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2;
+  }
+
+  .lost::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgb(5 26 35 / 0.88), rgb(5 26 35 / 0.4));
+  }
+
+  .lost__in {
+    max-width: 720px;
+    margin-left: max(24px, calc((100vw - 1200px) / 2));
+  }
+
+  .lost__code {
+    margin: 0 0 18px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--brand-300);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lost__code span {
+    color: rgb(255 255 255 / 0.6);
+    font-weight: 520;
+    letter-spacing: 0;
+  }
+
+  .lost .lead {
+    color: rgb(255 255 255 / 0.75);
+  }
+
+  .lost__cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 32px;
+  }
+</style>
