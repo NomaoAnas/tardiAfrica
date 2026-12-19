@@ -1,173 +1,54 @@
-<div align="center">
-
-<img src="website/public/logo.png" alt="TardiAfrica" width="72" />
-
 # TardiAfrica
 
 **Vos colis voyagent avec ceux qui partent.**
 
-Une plateforme de transport collaboratif de colis entre l'Europe, l'Afrique et
-l'Amérique du Nord : les voyageurs rentabilisent les kilos libres de leur
-valise, les expéditeurs confient un colis à quelqu'un de vérifié, à prix fixé
-d'avance.
+Plateforme de transport collaboratif de colis entre l'Europe, l'Afrique et l'Amérique du Nord : les voyageurs rentabilisent les kilos libres de leur valise, et les expéditeurs confient un colis à quelqu'un de vérifié, à un prix fixé d'avance. Disponible en **application mobile** (Android et iPhone) et en **application web**.
 
-[**Voir le site**](https://tardiafrica.vercel.app) ·
-[**Essayer l'application web**](https://tardiafrica.vercel.app/app/) ·
-[API](server/README.md)
-
-</div>
+Projet personnel, conçu et développé par **Hamissou Nomao Anas** · Site en ligne : [tardiafrica.vercel.app](https://tardiafrica.vercel.app) · Application web : [tardiafrica.vercel.app/app](https://tardiafrica.vercel.app/app/)
 
 ![Page d'accueil du site TardiAfrica](docs/captures/site-hero.jpg)
 
-## En bref
-
-| | |
-| --- | --- |
-| **Application mobile** | Flutter (Android, iOS), architecture en couches par fonctionnalité, Riverpod |
-| **API** | Node.js 20, Express, MongoDB, JWT + code OTP par email, Socket.IO |
-| **Site et application web** | Astro + React, déployés sur Vercel |
-| **Fichiers** | Appwrite Storage, alimenté uniquement par l'API |
-
-L'application web s'ouvre sans compte : elle tourne sur des données de
-démonstration gardées dans le navigateur. Le compte d'exemple est
-`aminata@demo.tardiafrica.app` / `tardi2026` (code de vérification `123456`).
-
-## Captures
+## Aperçu
 
 ### Application mobile
 
-<p align="center">
-  <img src="docs/captures/mobile-accueil.png" alt="Accueil de l'application mobile" width="260" />
-  &nbsp;
-  <img src="docs/captures/mobile-voyage.png" alt="Fiche d'un voyage Paris → Dakar" width="260" />
-  &nbsp;
-  <img src="docs/captures/mobile-suivi.png" alt="Suivi d'un colis avec son code de remise" width="260" />
-</p>
+| Accueil | Fiche d'un voyage |
+| --- | --- |
+| <img src="docs/captures/mobile-accueil.png" alt="Accueil de l'application mobile" width="260"> | <img src="docs/captures/mobile-voyage.png" alt="Fiche d'un voyage Paris → Dakar" width="260"> |
 
 ### Application web
 
-![Accueil de l'application web](docs/captures/web-accueil.png)
+![Recherche des prochains départs dans l'application web](docs/captures/web-explorer.png)
 
-![Recherche des prochains départs](docs/captures/web-explorer.png)
-
-![Suivi d'un colis](docs/captures/web-suivi.png)
+L'application web s'ouvre sans rien installer, avec des données de démonstration. Il suffit de cliquer sur « Entrer dans la démo ».
 
 ## Fonctionnalités
 
-- **Comptes** : inscription, vérification par code à 6 chiffres, connexion,
-  session JWT conservée dans le keystore de l'appareil
-- **Voyages** : publication, recherche par itinéraire et date, modification,
-  changement de statut
-- **Colis** : demande d'envoi, acceptation ou refus par le voyageur,
-  réservation automatique du poids sur le voyage
-- **Suivi de colis** : référence `TA-…`, étapes (demandé, accepté, en route,
-  livré), historique horodaté, prix figé, destinataire, et **code de remise à
-  6 chiffres** sans lequel la livraison ne peut pas être confirmée
-- **Colis reçus** : toutes les demandes sur mes voyages, filtrables par étape
-- **Tableau de bord** : colis à traiter, compteurs, kilos transportés, montants
-- **Notifications** en temps réel à chaque étape, avec badge
-- **Avis** après livraison et note moyenne recalculée
-- **Messagerie** : conversations en temps réel, accusés de lecture,
-  indicateur de saisie, historique paginé, badge de non-lus
-- **Sécurité** : signalements, blocage de membres, changement de mot de
-  passe, déconnexion de tous les appareils, email jamais exposé
-- **Modération** (rôle admin) : vérifications d'identité et signalements
-- **Profils** : identifiant public, photo, localisation, vérification d'identité
-- **Thème** : clair, sombre ou automatique
-- **Devises** : prix au kilo dans la devise du voyageur (euro, franc CFA,
-  dirham, naira, dollar canadien et une vingtaine d'autres)
+- **Voyages** : le voyageur publie son trajet, la date, les kilos libres et son prix au kilo, dans sa devise
+- **Recherche** : les prochains départs par pays, ville, date et poids
+- **Demandes de colis** : l'expéditeur envoie sa demande, le voyageur l'accepte ou la refuse, le prix reste figé
+- **Suivi** : chaque colis a sa référence et ses étapes, de la demande à la remise
+- **Code de remise** : six chiffres connus du seul destinataire, sans lesquels la livraison ne peut pas être confirmée
+- **Messagerie en temps réel** et notifications à chaque étape
+- **Confiance** : identité vérifiée, avis après chaque livraison, signalement et blocage de membres
+- **Tableau de bord** : colis à traiter, kilos transportés et montants gagnés
+- **Thème** clair ou sombre, et plus de 70 pays au départ et à l'arrivée
 
-## Organisation du dépôt
+## Stack technique
 
-| Dossier | Rôle |
+| | |
 | --- | --- |
-| `lib/` | Application Flutter |
-| `server/` | API Node.js, voir [`server/README.md`](server/README.md) |
-| `website/` | Site public et application web (Astro + React) |
-| `test/` | Tests Flutter |
-| `docs/captures/` | Captures d'écran de ce README |
+| Application mobile | Flutter, Riverpod |
+| Site et application web | Astro, React, TypeScript |
+| API | Node.js, Express, MongoDB, Socket.IO |
+| Hébergement | Vercel (site), Appwrite Storage (fichiers) |
 
-## Architecture
-
-**Flutter** : architecture en couches par fonctionnalité.
-
-```
-lib/
-├── core/
-│   ├── network/      client HTTP, socket temps réel, stockage du token
-│   ├── theme/        palette, jetons de couleur, thèmes clair et sombre
-│   ├── widgets/      système de design (boutons, champs, cartes, états)
-│   ├── router/       go_router + barre de navigation principale
-│   ├── errors/       exceptions de la couche data, Failure du domaine
-│   └── constants/    énumérations, devises
-└── features/         auth · trips · requests · chat · profile · dashboard
-    │                 notifications · reviews · safety · moderation · verification
-    └── <feature>/
-        ├── data/         datasources → modèles → repositories
-        ├── domain/       entités, contrats, cas d'usage
-        └── presentation/ providers Riverpod, écrans, widgets
-```
-
-**API** : Express + MongoDB + JWT + Socket.IO. Les fichiers (avatars,
-pièces d'identité) restent hébergés sur **Appwrite Storage** : le client les
-envoie en multipart à l'API, qui les dépose dans les buckets avec sa clé
-serveur.
-
-**Web** : un site statique Astro (`/`) et une application React (`/app`) qui
-parle à la même API. Sans `PUBLIC_API_URL`, elle utilise un serveur de
-démonstration qui reproduit les routes de l'API dans le navigateur.
-
-## Démarrer
-
-### 1. L'API
-
-```bash
-cd server
-cp .env.example .env      # renseigner MONGODB_URI, JWT_SECRET, clés Appwrite
-npm install
-npm run dev
-```
-
-### 2. L'application mobile
-
-```bash
-flutter pub get
-flutter run
-```
-
-En développement, l'application vise `http://localhost:4000`
-(`http://10.0.2.2:4000` depuis l'émulateur Android). Pour pointer ailleurs :
-
-```bash
-flutter run --dart-define=API_BASE_URL=https://api.tardiafrica.com
-```
-
-### 3. Le site et l'application web
-
-```bash
-cd website
-npm install
-npm run dev               # http://localhost:4321 et http://localhost:4321/app
-```
-
-Pour brancher l'application web sur l'API, définir `PUBLIC_API_URL`
-(par exemple dans les variables d'environnement Vercel) et ajouter l'adresse
-du site dans `CORS_ORIGINS` côté serveur.
-
-## Vérifications
-
-```bash
-flutter analyze                    # analyse statique
-flutter test                       # tests Flutter
-cd server && npm run test:smoke    # tests d'API de bout en bout
-cd website && npm run build        # build du site et de l'application web
-```
-
-Le test d'API démarre une base MongoDB éphémère : aucune installation de
-MongoDB n'est nécessaire.
+Pour installer le projet, le lancer en local ou le mettre en production, voir le [guide de déploiement](DEPLOIEMENT.md).
 
 ## Crédits
 
 Photos du site : [Pexels](https://www.pexels.com), licence libre.
 
-Réalisé par [NomaoAnas](https://github.com/NomaoAnas).
+## Auteur
+
+**Hamissou Nomao Anas** · [LinkedIn](https://www.linkedin.com/in/hamissou-anas) · [GitHub](https://github.com/NomaoAnas) · [Site personnel](https://nomao.vercel.app)
