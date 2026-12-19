@@ -1,5 +1,4 @@
 // lib/features/auth/presentation/screens/otp_verification_screen.dart
-import '../../../../core/demo/demo_mode.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -148,7 +147,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       icon: Icons.mark_email_read_outlined,
       title: 'Vérifiez votre email',
       subtitle: 'Nous avons envoyé un code à $_codeLength chiffres à ${widget.email}. '
-          '${kDemoMode ? 'Dans la démo, le code est $kDemoOtp.' : 'Il expire dans 10 minutes.'}',
+          'Il expire dans 10 minutes.',
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

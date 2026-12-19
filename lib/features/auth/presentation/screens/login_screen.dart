@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/demo/demo_mode.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -72,13 +70,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     context.go(widget.redirectTo ?? '/home');
   }
 
-  /// Démo : remplit le compte d'exemple et se connecte.
-  void _enterDemo() {
-    _emailController.text = kDemoEmail;
-    _passwordController.text = kDemoPassword;
-    _handleLogin();
-  }
-
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(authNotifierProvider).isLoading;
@@ -91,10 +82,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (kDemoMode) ...[
-              _DemoCard(onEnter: isLoading ? null : _enterDemo),
-              const SizedBox(height: AppSpacing.xxl),
-            ],
             AppTextField(
               label: 'Adresse email',
               controller: _emailController,
@@ -146,41 +133,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         question: 'Pas encore de compte ?',
         actionLabel: 'Créer un compte',
         onPressed: () => context.go('/signup'),
-      ),
-    );
-  }
-}
-
-/// Encadré du mode démo : un compte d'exemple prêt à l'emploi.
-class _DemoCard extends StatelessWidget {
-  const _DemoCard({required this.onEnter});
-
-  final VoidCallback? onEnter;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: context.colors.primaryContainer,
-        borderRadius: AppRadius.lgAll,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Version de démonstration', style: context.texts.titleSmall),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            "Des voyages, des colis et des messages d'exemple. Rien n'est envoyé.",
-            style: context.texts.bodySmall?.copyWith(height: 1.45),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: "Entrer avec le compte d'Aminata",
-            icon: Icons.arrow_forward_rounded,
-            onPressed: onEnter,
-          ),
-        ],
       ),
     );
   }

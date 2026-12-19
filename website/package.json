@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "vite build -c vite.demo.config.mjs && astro build",
+    "build": "astro build",
     "preview": "astro preview"
   },
   "dependencies": {

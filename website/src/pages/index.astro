@@ -261,22 +261,23 @@ const icon = (name: string, size = 22) =>
           <p class="eyebrow">Application mobile</p>
           <h2 class="h2">Dans la poche, les mêmes voyages et les mêmes messages.</h2>
           <p class="lead">
-            L’application Android et iPhone partage votre compte avec le site. Essayez-la ici, dans le navigateur, avec des données de démonstration.
+            L’application Android et iPhone partage votre compte avec le site : vos départs, vos demandes, le suivi de chaque colis et son code de remise.
           </p>
           <div class="mobile__cta">
-            <button type="button" class="btn btn--dark" data-launch>Lancer la démo ici</button>
-            <a href="/mobile/" class="btn btn--ghost">Ouvrir en plein écran</a>
+            <a href="/app/" class="btn btn--dark">Essayer sur le web <span class="arrow" set:html={icon('arrow', 18)} /></a>
           </div>
         </div>
-        <div class="phone reveal" style="--d:.1s">
-          <div class="phone__screen" data-screen>
-            <img src={p('dakar', 800)} alt="" loading="lazy" />
-            <div class="phone__poster">
-              <img src="/logo.png" alt="" width="56" height="57" />
-              <b>TardiAfrica</b>
-              <span>Démo de l’application mobile</span>
+        <div class="phones reveal" style="--d:.1s">
+          <figure class="phone phone--front">
+            <div class="phone__screen">
+              <img src="/captures/mobile-accueil.webp" alt="Accueil de l’application mobile avec les prochains départs" width="500" height="980" loading="lazy" decoding="async" />
             </div>
-          </div>
+          </figure>
+          <figure class="phone phone--back">
+            <div class="phone__screen">
+              <img src="/captures/mobile-voyage.webp" alt="Fiche d’un voyage Paris → Dakar dans l’application mobile" width="500" height="980" loading="lazy" decoding="async" />
+            </div>
+          </figure>
         </div>
       </div>
     </section>
@@ -320,28 +321,12 @@ const icon = (name: string, size = 22) =>
       </a>
       <nav aria-label="Pied de page">
         <a href="/app/">Application web</a>
-        <a href="/mobile/">Démo mobile</a>
         <a href="#questions">Questions</a>
       </nav>
       <p>Photos : Pexels, licence libre. © {new Date().getFullYear()} TardiAfrica.</p>
     </div>
   </footer>
 
-  <script>
-    // La démo Flutter ne se charge qu'à la demande : la page reste légère.
-    const btn = document.querySelector<HTMLButtonElement>('[data-launch]');
-    const screen = document.querySelector<HTMLElement>('[data-screen]');
-    btn?.addEventListener('click', () => {
-      if (!screen || screen.querySelector('iframe')) return;
-      const f = document.createElement('iframe');
-      f.src = '/mobile/';
-      f.title = 'Démo de l’application mobile TardiAfrica';
-      f.loading = 'eager';
-      screen.replaceChildren(f);
-      btn.textContent = 'Démo lancée';
-      btn.disabled = true;
-    });
-  </script>
 </Base>
 
 <style>
@@ -1108,61 +1093,49 @@ const icon = (name: string, size = 22) =>
     margin-top: 32px;
   }
 
+  .phones {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, 260px);
+    gap: 28px;
+    align-items: start;
+  }
+
   .phone {
-    width: 320px;
-    padding: 12px;
-    border-radius: 52px;
+    margin: 0;
+    padding: 10px;
+    border-radius: 46px;
     background: #0d0e10;
     box-shadow:
       inset 0 0 0 1.5px #3a3b3f,
       0 50px 100px -40px rgb(5 26 35 / 0.55);
   }
 
-  .phone__screen {
-    position: relative;
-    height: 660px;
-    border-radius: 40px;
-    overflow: hidden;
-    background: var(--night);
+  .phone--back {
+    margin-top: 72px;
+    opacity: 0.96;
   }
 
-  .phone__screen > img {
+  .phone__screen {
+    border-radius: 36px;
+    overflow: hidden;
+    aspect-ratio: 500 / 980;
+    background: #f8f6f3;
+  }
+
+  .phone__screen img {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    opacity: 0.55;
+    object-position: top;
   }
 
-  .phone__screen :global(iframe) {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    background: #fff;
-  }
-
-  .phone__poster {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 6px;
-    color: #fff;
-    text-align: center;
-  }
-
-  .phone__poster img {
-    margin-bottom: 8px;
-  }
-
-  .phone__poster b {
-    font-size: 22px;
-    font-weight: 700;
-  }
-
-  .phone__poster span {
-    font-size: 14px;
-    opacity: 0.75;
+  @media (max-width: 1100px) {
+    .phones {
+      grid-template-columns: repeat(2, 220px);
+      gap: 20px;
+    }
   }
 
   @media (max-width: 900px) {
@@ -1170,13 +1143,19 @@ const icon = (name: string, size = 22) =>
       grid-template-columns: 1fr;
     }
 
-    .phone {
+    .phones {
       justify-self: center;
-      width: min(320px, 100%);
+      grid-template-columns: repeat(2, min(220px, 42vw));
+      gap: 4vw;
+    }
+
+    .phone {
+      padding: 7px;
+      border-radius: 34px;
     }
 
     .phone__screen {
-      height: 600px;
+      border-radius: 27px;
     }
   }
 
